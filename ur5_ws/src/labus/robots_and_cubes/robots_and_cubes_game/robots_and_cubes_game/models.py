@@ -159,11 +159,14 @@ class GameRound:
     target_cube_id: str
     answer_order: Tuple[str, ...]
     attempts: int
+    christmas: bool = False
 
     def __post_init__(self) -> None:
         """Protect the immutable round contract from inconsistent construction."""
         if not isinstance(self.mode, GameMode):
             raise TypeError('mode must be GameMode')
+        if not isinstance(self.christmas, bool):
+            raise TypeError('christmas must be a boolean')
         if not isinstance(self.rotation, QuarterTurn):
             raise TypeError('rotation must be QuarterTurn')
         if not isinstance(self.handedness, Handedness):

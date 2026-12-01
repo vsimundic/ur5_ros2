@@ -1,0 +1,7 @@
+string request_id
+# Translation from tool0 to the physical pen tip, in metres.
+float64[3] pen_offset_m
+---
+bool accepted
+robots_and_cubes_interfaces/ErrorSummary error
+robots_and_cubes_interfaces/CalibrationStatus status

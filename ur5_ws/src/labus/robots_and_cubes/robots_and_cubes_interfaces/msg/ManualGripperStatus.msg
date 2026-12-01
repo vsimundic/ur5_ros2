@@ -1,0 +1,12 @@
+bool fresh
+bool connected
+bool activated
+bool ready
+uint8 fault_code
+string diagnostic
+bool busy
+bool can_activate
+bool can_move
+string blocked_reason
+string command_message
+bool command_failed

@@ -47,7 +47,7 @@ def test_default_user_settings_load():
     assert settings.game.challenge.rotations_deg == (0, 90, 180, 270)
 
 
-def test_default_commissioning_loads_but_is_not_execution_ready():
+def test_default_commissioning_loads_with_workcell_settings():
     settings = load_robot_commissioning(ROBOT_CONFIG)
     assert settings.frames.task_reference_frame == 'base_link'
     assert settings.frames.moveit_planning_frame == 'world'
@@ -64,7 +64,7 @@ def test_default_commissioning_loads_but_is_not_execution_ready():
     assert settings.motion.fallback_planner_id == 'RRTstarkConfigDefault'
     assert settings.gripper.command_action == '/robotiq_3f/gripper_command'
     assert settings.gripper.status_topic == '/robotiq_3f/status'
-    assert not settings.real_execution_ready
+    assert settings.real_execution_ready
 
 
 @pytest.mark.parametrize(

@@ -1,11 +1,32 @@
 """Stable, hardware-neutral application contracts used by the game manager."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import IntEnum
+from hashlib import sha256
+import json
 from typing import Optional, Tuple
 
-from .models import CubeKind, GameCoordinate, GridCell
+from .models import CubeKind, GameCoordinate, GameMode, GridCell
 from .state_machine import PhysicalProgress
+
+
+REAL_ACTION_NAME = 'execute_real_pick_place'
+REAL_EXECUTOR_STATUS_TOPIC = 'real_pick_place_status'
+
+
+def configuration_revision(settings, commissioning) -> str:
+    """Use the same revision for saved records, the game, and the executor."""
+    payload = json.dumps([asdict(settings), asdict(commissioning)], sort_keys=True)
+    return sha256(payload.encode('utf-8')).hexdigest()
+
+
+def selection_destination(settings, game_round, cube_id) -> tuple[str, str]:
+    """Resolve the game-owned destination policy for a selected cube."""
+    if not game_round.is_correct(cube_id):
+        return 'red_drop', 'configured_destination'
+    if game_round.mode is GameMode.BEGINNER:
+        return settings.teaching.beginner_correct_destination, 'BEGINNER_CORRECT'
+    return 'green_reward', 'configured_destination'
 
 
 class ExecutionOutcome(IntEnum):
@@ -97,6 +118,10 @@ class GameSnapshot:
     error_summary: str
     error_recoverable: bool
     physical_progress: PhysicalProgress
+    pending_cube_id: Optional[str] = None
+    failure_stage: Optional[str] = None
+    resume_required: bool = False
+    christmas: bool = False
 
 
 @dataclass(frozen=True)

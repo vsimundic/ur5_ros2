@@ -1,11 +1,12 @@
 """ROS 2 adapter that publishes snapshots and dispatches application operations."""
 
+from action_msgs.msg import GoalStatus
+
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 from robots_and_cubes_config.models import UserSettings
-
 from robots_and_cubes_interfaces.action import ExecutePickPlace
 from robots_and_cubes_interfaces.msg import CubeState, ErrorSummary, GameStateSnapshot
 from robots_and_cubes_interfaces.srv import (
@@ -34,6 +35,9 @@ class RosGameManagerNode(Node):
         calibration_revision: str = '',
         preflight=None,
         event_writer=None,
+        checkpoint=None,
+        active_calibration=None,
+        action_name='execute_pick_place',
     ) -> None:
         """Create application services and a transient latest-snapshot publisher."""
         super().__init__('robots_and_cubes_game_manager')
@@ -44,6 +48,8 @@ class RosGameManagerNode(Node):
             calibration_revision,
             event_writer=event_writer,
             preflight=preflight,
+            checkpoint=checkpoint,
+            active_calibration=active_calibration,
         )
         qos = QoSProfile(
             depth=1,
@@ -51,7 +57,8 @@ class RosGameManagerNode(Node):
             reliability=ReliabilityPolicy.RELIABLE,
         )
         self._snapshot_publisher = self.create_publisher(GameStateSnapshot, 'game_state', qos)
-        self._motion_client = ActionClient(self, ExecutePickPlace, 'execute_pick_place')
+        self._motion_client = ActionClient(self, ExecutePickPlace, action_name)
+        self.create_timer(1.0, self._watch_executor)
         self.create_service(GenerateRound, 'generate_round', self._generate_round)
         self.create_service(ConfirmPhysicalSetup, 'confirm_physical_setup', self._confirm_setup)
         self.create_service(SubmitChildSelection, 'submit_child_selection', self._submit_selection)
@@ -77,8 +84,14 @@ class RosGameManagerNode(Node):
             return response
         seed = request.seed if request.use_explicit_seed else None
         return self._fill_response(
-            response, self._manager.generate_round(request.request_id, modes[request.mode], seed)
+            response, self._manager.generate_round(
+                request.request_id, modes[request.mode], seed, christmas=request.christmas,
+                allowed_pickups=self._pickup_cells_provider(request.christmas),
+            )
         )
+
+    def _pickup_cells_provider(self, christmas: bool):
+        return None
 
     def _confirm_setup(self, request, response):
         return self._fill_response(
@@ -101,33 +114,28 @@ class RosGameManagerNode(Node):
         )
 
     def _reconcile(self, request, response):
-        if request.resolution != ReconcileOperation.Request.RETRY_SAFE:
-            if request.resolution in (
-                ReconcileOperation.Request.CUBE_HELD_OR_TRANSPORTED,
-                ReconcileOperation.Request.CUBE_AT_DESTINATION,
-            ):
-                return self._fill_response(
-                    response,
-                    self._manager.reconcile_non_retryable(
-                        request.request_id,
-                        request.round_id,
-                        request.operation_id,
-                        'held_or_transported'
-                        if request.resolution
-                        == ReconcileOperation.Request.CUBE_HELD_OR_TRANSPORTED
-                        else 'at_destination',
-                    ),
-                )
-            return self._fill_response(
-                response,
-                self._manager.abort_round(request.request_id, request.round_id),
-            )
-        return self._fill_response(
-            response,
-            self._manager.reconcile_retry_safe(
+        if request.resolution == ReconcileOperation.Request.RETRY_SAFE:
+            result = self._manager.reconcile_retry_safe(
                 request.request_id, request.round_id, request.operation_id
-            ),
-        )
+            )
+        else:
+            resolution = {
+                ReconcileOperation.Request.CUBE_HELD_OR_TRANSPORTED: 'held_or_transported',
+                ReconcileOperation.Request.CUBE_AT_DESTINATION: 'at_destination',
+                ReconcileOperation.Request.ABORT_REQUIRED: 'abort_required',
+            }.get(request.resolution)
+            if resolution is None:
+                response.accepted = False
+                snapshot = self._manager.snapshot()
+                response.error = self._error_message(
+                    ExecutionErrorCode.INVALID_SELECTION, 'Unknown recovery choice.', snapshot
+                )
+                response.snapshot = self._to_message(snapshot)
+                return response
+            result = self._manager.reconcile_non_retryable(
+                request.request_id, request.round_id, request.operation_id, resolution
+            )
+        return self._fill_response(response, result)
 
     def _abort_round(self, request, response):
         return self._fill_response(
@@ -151,6 +159,13 @@ class RosGameManagerNode(Node):
 
     def _dispatch_operation(self, operation) -> None:
         """Send only an application action goal; no driver or MoveIt API is used here."""
+        if not self._motion_client.server_is_ready():
+            self._manager.handle_execution_result(ExecutionResult(
+                operation.operation_id, ExecutionOutcome.FAILED,
+                ExecutionErrorCode.EXECUTION_FAILED,
+                'Pick-and-place is offline. Check the real executor node and ROS connection.',
+            ))
+            return
         goal = ExecutePickPlace.Goal()
         goal.request_id = operation.request_id
         goal.operation_id = operation.operation_id
@@ -178,7 +193,8 @@ class RosGameManagerNode(Node):
             if not goal_handle.accepted:
                 self._manager.handle_execution_result(ExecutionResult(
                     operation_id, ExecutionOutcome.FAILED, ExecutionErrorCode.UNKNOWN,
-                    'operation goal rejected', PhysicalProgress.NOT_STARTED,
+                    'The executor rejected the move. Check its readiness and logs.',
+                    PhysicalProgress.NOT_STARTED,
                 ))
                 return
             result_future = goal_handle.get_result_async()
@@ -188,13 +204,22 @@ class RosGameManagerNode(Node):
         except Exception as error:
             self._manager.handle_execution_result(ExecutionResult(
                 operation_id, ExecutionOutcome.FAILED, ExecutionErrorCode.UNKNOWN,
-                str(error), PhysicalProgress.NOT_STARTED,
+                f'Could not confirm whether the executor accepted the move: {error}',
+                PhysicalProgress.UNKNOWN,
             ))
 
     def _on_result(self, future, operation_id: str) -> None:
         try:
-            result = future.result().result
+            wrapped = future.result()
+            result = wrapped.result
             outcome = ExecutionOutcome(result.outcome)
+            expected_status = {
+                ExecutionOutcome.SUCCEEDED: GoalStatus.STATUS_SUCCEEDED,
+                ExecutionOutcome.CANCELED: GoalStatus.STATUS_CANCELED,
+                ExecutionOutcome.FAILED: GoalStatus.STATUS_ABORTED,
+            }[outcome]
+            if wrapped.status != expected_status:
+                raise ValueError(f'unexpected action status {wrapped.status} for {outcome.name}')
             error = ExecutionErrorCode(result.error.code)
             progress = PhysicalProgress(result.physical_progress)
             self._manager.handle_execution_result(ExecutionResult(
@@ -203,7 +228,18 @@ class RosGameManagerNode(Node):
         except Exception as error:
             self._manager.handle_execution_result(ExecutionResult(
                 operation_id, ExecutionOutcome.FAILED, ExecutionErrorCode.UNKNOWN,
-                str(error), PhysicalProgress.NOT_STARTED,
+                f'Could not confirm the robot result: {error}', PhysicalProgress.UNKNOWN,
+            ))
+
+    def _watch_executor(self) -> None:
+        snapshot = self._manager.snapshot()
+        if snapshot.operation_state == 'executing' and not self._motion_client.server_is_ready():
+            self._manager.handle_execution_result(ExecutionResult(
+                snapshot.pending_operation_id, ExecutionOutcome.FAILED,
+                ExecutionErrorCode.RECONCILIATION_REQUIRED,
+                'The executor disconnected during motion. Verify the robot has stopped and '
+                'inspect the cube before resuming the round.',
+                PhysicalProgress.UNKNOWN,
             ))
 
     def _on_feedback(self, feedback_message, operation_id: str) -> None:
@@ -224,6 +260,7 @@ class RosGameManagerNode(Node):
         message.schema_version = snapshot.schema_version
         message.state_version = snapshot.state_version
         message.round_id = snapshot.round_id or ''
+        message.christmas = snapshot.christmas
         message.mode = {
             'easy': GameStateSnapshot.EASY, 'beginner': GameStateSnapshot.BEGINNER,
             'standard': GameStateSnapshot.STANDARD, 'challenge': GameStateSnapshot.CHALLENGE,
@@ -257,6 +294,9 @@ class RosGameManagerNode(Node):
         }[snapshot.operation_state]
         message.pending_request_id = snapshot.pending_request_id or ''
         message.pending_operation_id = snapshot.pending_operation_id or ''
+        message.pending_cube_id = snapshot.pending_cube_id or ''
+        message.failure_stage = snapshot.failure_stage or ''
+        message.resume_required = snapshot.resume_required
         stages = (
             'PLANNING', 'MOVING_TO_PREGRASP', 'DESCENDING', 'GRASPING',
             'LIFTING', 'MOVING_TO_DESTINATION', 'RELEASING', 'RETREATING',

@@ -13,7 +13,7 @@ TEXT = Path(__file__).parents[2] / 'config' / 'child_text_hr.yaml'
 def test_required_kid_copy_is_complete_and_croatian_file_is_utf8():
     text = load_child_text(TEXT)
     assert text['title'] == 'ROBOTSKA POTRAGA ZA BLAGOM'
-    assert 'Robot provjerava tvoj odgovor...' == text['motion']['waiting']
+    assert text['motion']['waiting'] == 'Robot pomiče kocku.'
     assert len(REQUIRED_TEXT_PATHS) >= 16
 
 

@@ -87,9 +87,9 @@ class RoundGenerator:
         return rotation, generator.choice(handednesses)
 
     def _choose_cube_cells(
-        self, origin: GridCell | None, generator: random.Random
+        self, origin: GridCell | None, generator: random.Random, pickup_cells: Sequence[GridCell],
     ) -> tuple[GridCell, ...] | None:
-        candidates = [cell for cell in self._board.cells() if cell != origin]
+        candidates = [cell for cell in pickup_cells if cell != origin]
         generator.shuffle(candidates)
         chosen: list[GridCell] = []
         required_distance = self._settings.generation.minimum_cell_distance
@@ -135,7 +135,10 @@ class RoundGenerator:
         }
         return all(not required or sign in signs for sign, required in requirements.items())
 
-    def generate(self, mode: GameMode, seed: int | None = None) -> GameRound:
+    def generate(
+        self, mode: GameMode, seed: int | None = None, *, christmas: bool = False,
+        allowed_pickups: frozenset[GridCell] | None = None,
+    ) -> GameRound:
         """Generate one reproducible round, or fail after the configured bound."""
         if mode.value not in self._settings.game.enabled_modes:
             raise RoundGenerationError(f'mode is disabled: {mode.value}')
@@ -144,6 +147,16 @@ class RoundGenerator:
             raise TypeError('seed must be an integer or None')
         generator = random.Random(actual_seed)
         origins = self.origin_cells(mode)
+        pickups = tuple(
+            cell for cell in self._board.cells()
+            if allowed_pickups is None or cell in allowed_pickups
+        )
+        if len(pickups) < self._settings.game.cubes.total:
+            raise RoundGenerationError(
+                f'Only {len(pickups)} board cells passed the robot pickup check. '
+                f'This game needs {self._settings.game.cubes.total}. '
+                'Check the board calibration and taught robot positions.'
+            )
         coordinate_round = mode in (
             GameMode.SPATIAL, GameMode.STANDARD, GameMode.CHALLENGE,
         )
@@ -154,7 +167,7 @@ class RoundGenerator:
         for _ in range(self._settings.generation.maximum_attempts):
             origin = generator.choice(origins) if coordinate_round else None
             rotation, handedness = self._orientation(mode, generator)
-            cube_cells = self._choose_cube_cells(origin, generator)
+            cube_cells = self._choose_cube_cells(origin, generator, pickups)
             if cube_cells is None:
                 continue
             cubes = self._make_cubes(
@@ -197,6 +210,8 @@ class RoundGenerator:
             str(int(rotation)), handedness.value,
             *(f'{cube.cube_id}:{cube.cell.column},{cube.cell.row}' for cube in cubes),
         ])
+        if christmas:
+            identity += '|christmas'
         round_id = sha256(identity.encode('utf-8')).hexdigest()[:16]
         return GameRound(
             round_id=round_id,
@@ -209,4 +224,5 @@ class RoundGenerator:
             target_cube_id=target_id,
             answer_order=tuple(answer_ids),
             attempts=self._settings.game.attempts,
+            christmas=christmas,
         )

@@ -3,19 +3,20 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
+from math import isfinite
 from time import time
 from typing import Callable, Dict, Optional, Tuple
 from uuid import uuid4
 
 from .geometry import (
-    calibrate,
     CalibrationGeometryError,
-    fourth_point_error,
     GridTransform,
     Matrix,
     Metrics,
-    pen_tip,
     Vector,
+    calibrate,
+    fourth_point_error,
+    pen_tip,
 )
 
 
@@ -60,6 +61,7 @@ class AcceptedCalibration:
     fourth_point_error_m: Optional[float]
     geometry_revision: str
     pen_transform_revision: str
+    pen_offset_m: Optional[Vector] = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ class CalibrationStatus:
     reason: Optional[str]
     captured_points: Tuple[str, ...]
     active_calibration_id: Optional[str]
+    pen_offset_m: Vector
 
 
 class CalibrationManager:
@@ -86,16 +89,18 @@ class CalibrationManager:
         event_logger: object | None = None,
     ) -> None:
         self.settings = settings
-        self.pen_offset = tuple(pen_offset)
+        self._default_pen_offset = tuple(pen_offset)
         self.geometry_revision = geometry_revision
         self.pen_transform_revision = pen_transform_revision
         self.clock = clock
         self.event_logger = event_logger
         self.state = CalibrationState.NOT_AVAILABLE
         self._draft: Dict[str, Vector] = {}
+        self._draft_pen_offset: Optional[Vector] = None
         self._candidate: Optional[AcceptedCalibration] = None
         self.accepted: Optional[AcceptedCalibration] = None
         self._reason: Optional[str] = None
+        self._unavailable_reason: Optional[str] = None
 
     def _event(self, event_type: str, payload: dict) -> None:
         """Best-effort event integration; logging may never change calibration state."""
@@ -113,15 +118,43 @@ class CalibrationManager:
             reason=self._reason,
             captured_points=tuple(sorted(self._draft)),
             active_calibration_id=(self.accepted.calibration_id if self.accepted else None),
+            pen_offset_m=self.pen_offset,
         )
+
+    @property
+    def pen_offset(self) -> Vector:
+        """Return the tool0-to-tip offset for the draft or the next draft."""
+        if self._draft_pen_offset is not None:
+            return self._draft_pen_offset
+        if self.accepted is not None and self.accepted.pen_offset_m is not None:
+            return self.accepted.pen_offset_m
+        return self._default_pen_offset
 
     def start(self) -> CalibrationStatus:
         """Start a new candidate while retaining any previously accepted transform."""
+        self._draft_pen_offset = self.pen_offset
         self._draft = {}
         self._candidate = None
         self._reason = None
         self.state = CalibrationState.DRAFT_STARTED
         self._event('calibration_started', {})
+        return self.status()
+
+    def set_pen_offset(self, offset_m: Vector) -> CalibrationStatus:
+        """Apply one tool0-relative offset to the draft and clear incompatible captures."""
+        if self._draft_pen_offset is None:
+            raise CalibrationGeometryError('calibration draft is not active')
+        if len(offset_m) != 3 or not all(isfinite(value) for value in offset_m):
+            raise CalibrationGeometryError('pen-tip X, Y, and Z must be finite coordinates')
+        x, y, z = offset_m
+        offset = (float(x), float(y), float(z))
+        if offset != self._draft_pen_offset:
+            self._draft_pen_offset = offset
+            self._draft.clear()
+            self._candidate = None
+            self._reason = None
+            self.state = CalibrationState.DRAFT_STARTED
+            self._event('calibration_pen_offset_changed', {'pen_offset_m': offset})
         return self.status()
 
     def capture(self, name: str, pose: MeasuredToolPose) -> CalibrationStatus:
@@ -139,9 +172,10 @@ class CalibrationManager:
         maximum_age = self.settings.calibration.maximum_capture_age_seconds
         if self.clock() - pose.stamp_seconds > maximum_age:
             raise CalibrationGeometryError('measured tool pose is stale')
-        self._draft[name] = pen_tip(
-            pose.translation_m, pose.rotation_matrix, self.pen_offset
-        )
+        position_m = pen_tip(pose.translation_m, pose.rotation_matrix, self.pen_offset)
+        if not all(isfinite(value) for value in position_m):
+            raise CalibrationGeometryError('computed pen-tip position must be finite')
+        self._draft[name] = position_m
         self._candidate = None
         self._reason = None
         self.state = {
@@ -192,6 +226,7 @@ class CalibrationManager:
                 fourth_point_error_m=pxy_error,
                 geometry_revision=self.geometry_revision,
                 pen_transform_revision=self.pen_transform_revision,
+                pen_offset_m=self.pen_offset,
             )
         except (KeyError, CalibrationGeometryError) as error:
             self._candidate = None
@@ -214,16 +249,19 @@ class CalibrationManager:
         self.accepted = self._candidate
         self._candidate = None
         self._draft = {}
+        self._draft_pen_offset = None
         self.state = CalibrationState.ACCEPTED
         self._reason = None
+        self._unavailable_reason = None
         self._event('calibration_accepted', {'id': self.accepted.calibration_id})
         return self.accepted
 
     def cancel(self) -> CalibrationStatus:
         """Discard only the candidate and leave the last accepted calibration active."""
         self._draft = {}
+        self._draft_pen_offset = None
         self._candidate = None
-        self._reason = None
+        self._reason = self._unavailable_reason
         self.state = CalibrationState.ACCEPTED if self.accepted else CalibrationState.NOT_AVAILABLE
         self._event('calibration_canceled', {})
         return self.status()
@@ -239,7 +277,9 @@ class CalibrationManager:
         self.accepted = calibration
         self._candidate = None
         self._draft = {}
+        self._draft_pen_offset = None
         self._reason = None
+        self._unavailable_reason = None
         self.state = CalibrationState.ACCEPTED
         return self.status()
 
@@ -248,7 +288,9 @@ class CalibrationManager:
         self.accepted = None
         self._candidate = None
         self._draft = {}
+        self._draft_pen_offset = None
         self._reason = reason
+        self._unavailable_reason = reason
         self.state = CalibrationState.INVALID
         self._event('calibration_invalidated', {'reason': reason})
         return self.status()

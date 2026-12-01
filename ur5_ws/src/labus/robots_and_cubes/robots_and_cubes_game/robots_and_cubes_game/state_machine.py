@@ -38,6 +38,7 @@ class PhysicalProgress(IntEnum):
     MAY_HAVE_GRASPED = 2
     MAY_HAVE_TRANSPORTED = 3
     MAY_HAVE_RELEASED = 4
+    UNKNOWN = 5
 
 
 class InvalidTransition(RuntimeError):
@@ -107,10 +108,18 @@ class GameStateMachine:
         """Unlock child input only after a valid preflight result."""
         self._require(GameState.ROUND_PREFLIGHT)
         if valid:
+            self.last_robot_error = None
             self.state = GameState.WAITING_FOR_CHILD
         else:
             self.last_robot_error = error
             self.state = GameState.ROBOT_ERROR
+
+    def retry_preflight(self) -> None:
+        """Repeat failed setup checks when no cube move was requested."""
+        self._require(GameState.ROBOT_ERROR)
+        if self.pending_cube_id is not None:
+            raise InvalidTransition('a selection is pending')
+        self.state = GameState.ROUND_PREFLIGHT
 
     def submit_selection(
         self, cube_id: str, operation_id: Optional[str] = None

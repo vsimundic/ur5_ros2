@@ -3,6 +3,7 @@
 title: "ROBOTSKA POTRAGA ZA BLAGOM"
 common:
   loading: "Učitavanje igre..."
+  setting_up: "Pripremamo ploču."
   attempts: "Pokušaji"
   coordinate: "Koordinate (x, y)"
   choose_piece: "Odaberi točan odgovor."
@@ -41,7 +42,7 @@ spatial:
   instruction: "Koji je oblik na zadanom mjestu?"
   target_prefix: "Traženo mjesto je"
 motion:
-  waiting: "Robot provjerava tvoj odgovor..."
+  waiting: "Robot pomiče kocku."
 success:
   title: "Bravo!"
   text: "Blago je pronađeno!"
@@ -53,4 +54,4 @@ failure:
   lost: "Ovaj put blago nije pronađeno."
   answer_prefix: "Točan odgovor bio je"
 error:
-  placeholder: "Robot trenutačno treba malu pomoć."
+  placeholder: "Pričekaj trenutak."

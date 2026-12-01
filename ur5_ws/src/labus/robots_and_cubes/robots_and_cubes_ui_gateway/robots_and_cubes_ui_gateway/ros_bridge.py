@@ -43,6 +43,7 @@ class RosApplicationBridge:
         'get_calibration_status': ('GetCalibrationStatus', 'get_calibration_status'),
         'start_calibration': ('StartGridCalibration', 'start_grid_calibration'),
         'capture_calibration_point': ('CaptureCalibrationPoint', 'capture_calibration_point'),
+        'set_calibration_pen_offset': ('SetCalibrationPenOffset', 'set_calibration_pen_offset'),
         'validate_calibration': ('ValidateGridCalibration', 'validate_grid_calibration'),
         'accept_calibration': ('AcceptGridCalibration', 'accept_grid_calibration'),
         'cancel_calibration': ('CancelGridCalibration', 'cancel_grid_calibration'),
@@ -50,6 +51,8 @@ class RosApplicationBridge:
         'accept_taught_position': ('AcceptTaughtPosition', 'accept_taught_position'),
         'delete_taught_position': ('DeleteTaughtPosition', 'delete_taught_position'),
         'list_taught_positions': ('ListTaughtPositions', 'list_taught_positions'),
+        'get_manual_gripper_status': ('GetManualGripperStatus', 'get_manual_gripper_status'),
+        'command_manual_gripper': ('CommandManualGripper', 'command_manual_gripper'),
     }
 
     def __init__(self, rows: int, columns: int) -> None:
@@ -105,7 +108,7 @@ class RosApplicationBridge:
         """Return the latest complete subscription snapshot, if one has arrived."""
         return self._latest
 
-    def request(self, name: str, **values: Any) -> Future:
+    def request(self, name: str, /, **values: Any) -> Future:
         """Queue one named API operation; arbitrary ROS service names are impossible."""
         if name not in self._SERVICE_TYPES:
             raise ValueError(f'unsupported browser operation: {name}')
@@ -167,6 +170,8 @@ class RosApplicationBridge:
                 request = self._queue.get_nowait()
             except Empty:
                 return
+            if not request.result.set_running_or_notify_cancel():
+                continue
             client, request_type = services[request.name]
             if not client.service_is_ready():
                 request.result.set_exception(
@@ -191,9 +196,23 @@ class RosApplicationBridge:
                 result: Any = snapshot_from_ros(response.snapshot, self._rows, self._columns)
             elif request.name == 'get_calibration_status':
                 result = _calibration_status(response.status)
+            elif request.name == 'get_manual_gripper_status':
+                status = response.status
+                result = {
+                    'fresh': status.fresh, 'connected': status.connected,
+                    'activated': status.activated, 'ready': status.ready,
+                    'fault_code': int(status.fault_code), 'diagnostic': status.diagnostic,
+                    'busy': status.busy, 'can_activate': status.can_activate,
+                    'can_move': status.can_move, 'blocked_reason': status.blocked_reason,
+                    'command_message': status.command_message,
+                    'command_failed': status.command_failed,
+                }
+            elif request.name == 'command_manual_gripper':
+                result = {'accepted': response.accepted, 'message': response.message}
             elif request.name == 'list_taught_positions':
                 result = [_taught_position(position) for position in response.positions]
             elif request.name.startswith(('start_calibration', 'capture_calibration',
+                                          'set_calibration',
                                           'validate_calibration', 'accept_calibration',
                                           'cancel_calibration')):
                 result = _status_intent(response)
@@ -203,9 +222,10 @@ class RosApplicationBridge:
                 result = _delete_intent(response)
             else:
                 result = intent_from_ros(response, self._rows, self._columns)
-            request.result.set_result(result)
         except Exception as error:
             request.result.set_exception(BridgeUnavailable(str(error)))
+            return
+        request.result.set_result(result)
 
     def _on_snapshot(self, message: object) -> None:
         snapshot = snapshot_from_ros(message, self._rows, self._columns)
@@ -226,10 +246,16 @@ class RosApplicationBridge:
 
 
 def _calibration_status(status: object) -> dict[str, Any]:
+    pickup = status.pickup_check
     return {
         'state': int(status.state), 'active_valid': status.active_valid,
         'calibration_id': status.active_calibration_id or None,
         'reason': status.reason_code or None, 'captured_points': list(status.captured_points),
+        'pen_offset_m': [float(value) for value in status.pen_offset_m],
+        'pickup_check': {
+            'state': int(pickup.state), 'completed': int(pickup.completed),
+            'total': int(pickup.total), 'detail': pickup.detail,
+        },
     }
 
 

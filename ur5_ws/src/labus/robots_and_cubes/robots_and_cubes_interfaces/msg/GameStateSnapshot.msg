@@ -15,6 +15,7 @@ uint32 schema_version
 uint64 state_version
 string round_id
 uint8 mode
+bool christmas
 string game_state
 bool has_origin
 int32 origin_column
@@ -34,6 +35,9 @@ int32 attempts_remaining
 uint8 robot_operation_state
 string pending_request_id
 string pending_operation_id
+string pending_cube_id
 uint8 motion_stage
+string failure_stage
+bool resume_required
 bool game_flow_ready
 robots_and_cubes_interfaces/ErrorSummary recoverable_error

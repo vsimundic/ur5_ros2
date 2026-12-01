@@ -52,6 +52,8 @@ class BrowserSnapshot:
     motion_stage: Optional[str]
     operation: dict[str, Optional[str]]
     recoverable_error: Optional[dict[str, Any]]
+    resume_required: bool = False
+    christmas: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Convert nested immutable DTOs to JSON-compatible application data."""
@@ -117,7 +119,7 @@ def snapshot_from_ros(message: object, rows: int, columns: int) -> BrowserSnapsh
         version=message.state_version,
         round_id=message.round_id or None,
         mode=mode,
-        game_state=message.game_state,
+        game_state=message.game_state.upper(),
         board={'rows': rows, 'columns': columns},
         origin=origin,
         target_visual_kind=(
@@ -139,13 +141,17 @@ def snapshot_from_ros(message: object, rows: int, columns: int) -> BrowserSnapsh
             'state': operation_state,
             'request_id': message.pending_request_id or None,
             'id': message.pending_operation_id or None,
+            'cube_id': getattr(message, 'pending_cube_id', '') or None,
         },
         recoverable_error=None if not has_error else {
             'code': int(error.code),
             'summary': error.summary,
             'recoverable': error.recoverable,
             'physical_progress': int(error.physical_progress),
+            'stage': (getattr(message, 'failure_stage', '') or '').lower() or None,
         },
+        resume_required=getattr(message, 'resume_required', False),
+        christmas=getattr(message, 'christmas', False),
     )
 
 

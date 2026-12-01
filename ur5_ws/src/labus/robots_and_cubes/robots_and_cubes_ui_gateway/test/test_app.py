@@ -10,8 +10,9 @@ fastapi = pytest.importorskip('fastapi')
 pytest.importorskip('httpx')
 import httpx
 
-from robots_and_cubes_ui_gateway.app import SnapshotRelay, create_app
+from robots_and_cubes_ui_gateway.app import RosBrowserBackend, SnapshotRelay, create_app
 from robots_and_cubes_ui_gateway.dto import BrowserCube, BrowserIntentResult, BrowserSnapshot
+from robots_and_cubes_ui_gateway.ros_bridge import RosApplicationBridge
 from robots_and_cubes_ui_gateway.text import load_child_text
 
 
@@ -34,7 +35,7 @@ class FakeBackend:
         self.calls = []
         self.listeners = []
 
-    async def invoke(self, name, **values):
+    async def invoke(self, name, /, **values):
         self.calls.append((name, values))
         if name == 'get_state':
             return self.snapshot
@@ -134,6 +135,27 @@ def test_operator_session_checks_only_the_server_side_bearer_token():
             return denied.status_code, allowed.status_code, allowed.json(), backend.calls
 
     assert asyncio.run(exercise()) == (401, 200, {'authorized': True}, [])
+
+
+@pytest.mark.parametrize(('action', 'fields'), [
+    ('capture', {'kind': 'joint_state'}),
+    ('accept', {}),
+    ('delete', {}),
+])
+def test_teaching_position_name_reaches_ros_bridge(action, fields):
+    backend = RosBrowserBackend(RosApplicationBridge(rows=6, columns=6))
+
+    async def exercise():
+        transport = httpx.ASGITransport(app=_app(backend))
+        async with httpx.AsyncClient(transport=transport, base_url='http://gateway') as client:
+            return await client.post(
+                f'/api/teaching/{action}', headers={'Authorization': 'Bearer test-token'},
+                json={'request_id': 'teach-1', 'name': 'home', **fields},
+            )
+
+    response = asyncio.run(exercise())
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'ROS bridge is not running'}
 
 
 def test_built_react_entry_routes_and_assets_are_served_without_shadowing_api():

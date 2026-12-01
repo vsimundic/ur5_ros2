@@ -85,6 +85,8 @@
     <disable_collisions link1="AGS_finger-base002" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="wrist_3_link" reason="Never"/>
+    <!-- The outer fingertips can touch in Pinch mode. The gripper controller owns their motion. -->
+    <disable_collisions link1="AGS_finger-dist" link2="AGS_finger-dist001" reason="PinchContact"/>
     <disable_collisions link1="AGS_finger-dist" link2="AGS_finger-med" reason="Adjacent"/>
     <disable_collisions link1="AGS_finger-dist" link2="AGS_finger-prox" reason="Default"/>
     <disable_collisions link1="AGS_finger-dist" link2="AGS_wrist" reason="Never"/>

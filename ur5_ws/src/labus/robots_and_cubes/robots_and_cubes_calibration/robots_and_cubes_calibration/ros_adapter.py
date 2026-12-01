@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Callable, Dict, Protocol
 
 from .calibration_manager import CalibrationManager, MeasuredToolPose
+from .geometry import Vector
 from .persistence import save_atomic, save_calibration
 from .teaching_manager import MeasuredCartesianPose, MeasuredJointState, TeachingManager
 
@@ -64,6 +65,10 @@ class CalibrationRosAdapter:
             request_id,
             lambda: self.calibration.capture(point_name, self.tool_pose_provider()),
         )
+
+    def set_pen_offset(self, request_id: str, offset_m: Vector) -> object:
+        """Set the draft's tool0-to-tip translation."""
+        return self._once(request_id, lambda: self.calibration.set_pen_offset(offset_m))
 
     def validate_calibration(self, request_id: str) -> object:
         """Validate a draft without changing the active transform."""

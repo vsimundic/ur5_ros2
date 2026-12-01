@@ -1,13 +1,19 @@
-import type { Snapshot } from './types';
+import { ChristmasMotif } from './ChristmasMotif';
+import christmasCopy from './christmas.json';
+import type { Cube, Snapshot } from './types';
 
 type BoardProps = {
   snapshot: Snapshot;
   interactive?: boolean;
   disabled?: boolean;
+  selectedCubeId?: string | null;
+  cubeLabel?: (cube: Cube) => string;
   onCubeSelect?: (cubeId: string) => void;
 };
 
-export function Board({ snapshot, interactive = false, disabled = false, onCubeSelect }: BoardProps) {
+export function Board({
+  snapshot, interactive = false, disabled = false, selectedCubeId, cubeLabel, onCubeSelect,
+}: BoardProps) {
   const cells = Array.from(
     { length: snapshot.board.rows * snapshot.board.columns },
     (_, index) => ({
@@ -16,7 +22,7 @@ export function Board({ snapshot, interactive = false, disabled = false, onCubeS
     }),
   );
   return <div
-    className={`board mode-${snapshot.mode ?? 'idle'}`}
+    className={`board mode-${snapshot.mode ?? 'idle'}${snapshot.christmas ? ' christmas-board' : ''}`}
     style={{
       gridTemplateColumns: `repeat(${snapshot.board.columns}, minmax(0, 1fr))`,
       gridTemplateRows: `repeat(${snapshot.board.rows}, minmax(0, 1fr))`,
@@ -28,22 +34,36 @@ export function Board({ snapshot, interactive = false, disabled = false, onCubeS
         (item) => !item.removed && item.column === cell.column && item.row === cell.row,
       );
       const origin = snapshot.origin?.column === cell.column && snapshot.origin?.row === cell.row;
+      const selected = !!cube && cube.id === selectedCubeId;
+      const cellClass = selected ? 'cell selected-cell' : 'cell';
       if (interactive && cube) {
         return <button
-          className="cell selectable-cell"
+          className={`${cellClass} selectable-cell`}
           key={`${cell.column}-${cell.row}`}
           type="button"
+          aria-label={cubeLabel?.(cube)}
           disabled={disabled}
           onClick={() => onCubeSelect?.(cube.id)}
         >
-          <span className={`cube ${cube.visual_kind}`}>{cube.symbol}</span>
+          <CubeFace cube={cube} christmas={snapshot.christmas} />
         </button>;
       }
-      return <div className="cell" key={`${cell.column}-${cell.row}`}>
-        {origin && <OriginAxes snapshot={snapshot}/>} {cube && <span className={`cube ${cube.visual_kind}`}>{cube.symbol}</span>}
+      return <div className={cellClass} key={`${cell.column}-${cell.row}`}>
+        {origin && <OriginAxes snapshot={snapshot}/>}
+        {cube && <CubeFace cube={cube} christmas={snapshot.christmas} />}
       </div>;
     })}
   </div>;
+}
+
+function CubeFace({ cube, christmas }: { cube: Cube; christmas?: boolean }) {
+  if (christmas) {
+    return <span className={`cube ${cube.visual_kind}`} role="img"
+      aria-label={christmasCopy.motifs[cube.visual_kind].name}>
+      <ChristmasMotif colour={cube.visual_kind} />
+    </span>;
+  }
+  return <span className={`cube ${cube.visual_kind}`}>{cube.symbol}</span>;
 }
 
 function OriginAxes({ snapshot }: { snapshot: Snapshot }) {
@@ -54,16 +74,16 @@ function OriginAxes({ snapshot }: { snapshot: Snapshot }) {
     x: 50 + axis.column * length,
     y: 50 - axis.row * length,
   });
-  const xEnd = end(axes.x, 21);
-  const yEnd = end(axes.y, 21);
-  const xLabel = end(axes.x, 31);
-  const yLabel = end(axes.y, 31);
+  const xEnd = end(axes.x, 26);
+  const yEnd = end(axes.y, 26);
+  const xLabel = end(axes.x, 41);
+  const yLabel = end(axes.y, 41);
   return <svg className="origin-axes" viewBox="0 0 100 100" role="img" aria-label="Ishodište s X i Y osima">
     <defs>
-      <marker id="x-axis-arrow" markerWidth="4" markerHeight="4" refX="3.3" refY="2" orient="auto">
+      <marker id="x-axis-arrow" className="axis-x" markerWidth="4" markerHeight="4" refX="3.3" refY="2" orient="auto">
         <path d="M 0 0 L 4 2 L 0 4 z" fill="currentColor"/>
       </marker>
-      <marker id="y-axis-arrow" markerWidth="4" markerHeight="4" refX="3.3" refY="2" orient="auto">
+      <marker id="y-axis-arrow" className="axis-y" markerWidth="4" markerHeight="4" refX="3.3" refY="2" orient="auto">
         <path d="M 0 0 L 4 2 L 0 4 z" fill="currentColor"/>
       </marker>
     </defs>

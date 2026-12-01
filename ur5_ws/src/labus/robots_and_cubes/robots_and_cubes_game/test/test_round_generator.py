@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from robots_and_cubes_game.models import CubeKind, GameMode, Handedness, QuarterTurn
+from robots_and_cubes_game.models import CubeKind, GameMode, GridCell, Handedness, QuarterTurn
 from robots_and_cubes_game.round_generator import RoundGenerationError, RoundGenerator
 
 
@@ -59,6 +59,22 @@ def test_seeded_rounds_obey_piece_and_origin_rules(settings):
     assert seen_challenge_targets == {
         'green_1', 'blue_1', 'red_1', 'black_1', 'white_1',
     }
+
+
+def test_excluded_pickup_cells_never_get_a_cube(settings):
+    generator = RoundGenerator(settings)
+    allowed = frozenset(GridCell(col, row) for row in range(5) for col in range(6)
+                        if (col, row) != (1, 4))
+    for mode in GameMode:
+        for christmas in (False, True):
+            for seed in range(20):
+                result = generator.generate(
+                    mode, seed, christmas=christmas, allowed_pickups=allowed,
+                )
+                assert {cube.cell for cube in result.cubes} <= allowed
+
+    with pytest.raises(RoundGenerationError, match='Only 0 board cells'):
+        generator.generate(GameMode.STANDARD, allowed_pickups=frozenset())
 
 
 def test_spatial_rounds_use_the_configured_fixed_origin(settings):

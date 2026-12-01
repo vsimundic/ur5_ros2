@@ -1,5 +1,6 @@
 """Lifecycle, persistence, teaching, and command-free adapter tests."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -101,6 +102,46 @@ def test_optional_pxy_validates_without_changing_transform():
     candidate = manager.validate()
     assert candidate.fourth_point_error_m == pytest.approx(0.0)
     assert candidate.transform.translation_m == (0.0, 0.0, 0.315)
+
+
+def test_tool_relative_pen_offset_is_rotated_and_persisted(tmp_path):
+    manager = calibration_manager()
+    original = calibrated(manager)
+    manager.start()
+    manager.capture('P0', pose(0.0, 0.0, 0.0))
+    with pytest.raises(CalibrationGeometryError, match='finite'):
+        manager.set_pen_offset((0.0, 0.0, float('inf')))
+    assert manager.status().captured_points == ('P0',)
+
+    offset = (0.05, 0.02, 0.24)
+    assert manager.set_pen_offset(offset).captured_points == ()
+    yaw_90 = ((0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    for name, tool_position in (
+        ('P0', (0.12, -0.35, -0.12)),
+        ('PX', (0.66, -0.35, -0.12)),
+        ('PY', (0.12, 0.19, -0.12)),
+    ):
+        manager.capture(name, MeasuredToolPose(tool_position, yaw_90, 10.0))
+    candidate = manager.validate()
+    assert candidate.transform.translation_m == pytest.approx((0.10, -0.30, 0.12))
+    assert candidate.pen_offset_m == offset
+    assert manager.accepted == original
+    path = tmp_path / 'calibration.yaml'
+    assert manager.accept(lambda record: save_calibration(path, record)) == candidate
+    restored = calibration_manager()
+    assert restored.restore(load_calibration(path, 'geometry-a', 'pen-a')).pen_offset_m == offset
+    assert restored.start().pen_offset_m == offset
+    restored.set_pen_offset((0.0, 0.0, 0.30))
+    assert restored.cancel().pen_offset_m == offset
+
+
+def test_legacy_calibration_uses_configured_offset_for_next_draft(tmp_path):
+    legacy = replace(calibrated(calibration_manager()), pen_offset_m=None)
+    path = tmp_path / 'calibration.yaml'
+    save_calibration(path, legacy)
+    manager = calibration_manager()
+    assert manager.restore(load_calibration(path, 'geometry-a', 'pen-a')).active_valid
+    assert manager.start().pen_offset_m == (0.0, 0.0, 0.315)
 
 
 def test_pxy_and_stale_capture_are_rejected():

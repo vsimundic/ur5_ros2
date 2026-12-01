@@ -1,14 +1,12 @@
 # Grid calibration
 
-The calibration/teaching workflow below describes the implemented domain logic.
-The current package has no runnable calibration ROS node; measured-state
-providers and TF publication still need to be wired into a ROS integration.
-The mock launch does not start calibration or teaching services.
+Use **Recalibrate** on the operator screen when running the
+[real application launch](operator_guide.md). Capture reads live workcell TF.
 
 Robots and Cubes stores task geometry in `base_link`. An accepted calibration
 defines one fixed, right-handed `base_link -> grid_frame` transform. The
-calibration adapter is its sole TF publisher; it publishes only after explicit
-acceptance. It never commands the arm, gripper, MoveIt, or a planner.
+calibration adapter publishes the transform when it loads an accepted
+calibration or the operator accepts a new one.
 
 Mount the calibration pen, manually position it at P0, PX, and PY, and capture
 each point. The adapter reads the measured `base_link -> tool0` transform and
@@ -16,8 +14,13 @@ calculates the pen-tip point with the complete tool rotation:
 
 `T_base_pen = T_base_tool0 * T_tool0_pen`
 
-The configured pen translation is `[0, 0, 0.315]` m from `tool0`. Therefore a
-rotated tool rotates the pen vector; its world direction must never be assumed.
+The offset is the vector from the `tool0` origin to the pen tip, expressed in
+the tool's X, Y, and Z axes. The default comes from
+`config/robot_commissioning.yaml`. In **Recalibrate**, enter the offset in
+millimetres and select **Apply offset** before capturing corners. The app
+rotates the offset with the measured tool orientation for each capture.
+Changing it clears the draft's captured corners. Accepting the calibration
+saves its offset for the next draft.
 PXY is optional and validates the constructed frame only.
 
 P0/PX/PY validate measured board width, height, angle, and orthogonality.

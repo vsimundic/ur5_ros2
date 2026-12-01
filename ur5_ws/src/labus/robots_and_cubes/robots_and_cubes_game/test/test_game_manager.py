@@ -2,6 +2,8 @@
 
 import pytest
 
+from robots_and_cubes_calibration.persistence import RuntimeDataError
+from robots_and_cubes_game.checkpoint import RoundCheckpoint
 from robots_and_cubes_game.contracts import (
     ExecutionErrorCode,
     ExecutionOutcome,
@@ -248,3 +250,126 @@ def test_abort_returns_idle_and_preserves_no_hidden_operation(settings):
     assert result.accepted
     assert manager.machine.state is GameState.IDLE
     assert manager.snapshot().round_id is None
+
+
+def test_saved_round_recovers_pending_selection_after_restart(settings, tmp_path):
+    checkpoint = RoundCheckpoint(tmp_path / 'round.yaml')
+    recorder = Recorder()
+    manager = GameManager(settings, recorder, checkpoint=checkpoint)
+    round_id = manager.generate_round('generate', GameMode.CHALLENGE, 7).snapshot.round_id
+    manager.confirm_physical_setup('setup', round_id)
+    manager.complete_preflight(True)
+    wrong = _cube_id(manager, False)
+    manager.submit_selection('wrong', round_id, wrong)
+    _succeed(manager, recorder)
+    target = _cube_id(manager, True)
+    manager.submit_selection('right', round_id, target)
+    original = recorder.operations[-1]
+    saved_round = manager.machine.round
+    assert not manager.abort_round('abort-active', round_id).accepted
+
+    restarted_recorder = Recorder()
+    restored = GameManager(settings, restarted_recorder, checkpoint=checkpoint)
+    snapshot = restored.snapshot()
+    assert not restarted_recorder.operations
+    assert restored.machine.round == saved_round
+    assert snapshot.attempts_remaining == 1
+    assert snapshot.disabled_answer_ids == (wrong,)
+    assert snapshot.pending_cube_id == target
+    assert snapshot.physical_progress is PhysicalProgress.UNKNOWN
+    assert not restored.retry_operation('too-early', round_id, original.operation_id).accepted
+
+    assert restored.reconcile_retry_safe('inspect', round_id, original.operation_id).accepted
+    assert restored.retry_operation('resume', round_id, original.operation_id).accepted
+    retry = restarted_recorder.operations[-1]
+    assert retry.operation_id != original.operation_id
+    assert retry.cube_id == original.cube_id
+    assert not restored.handle_execution_result(
+        ExecutionResult(original.operation_id, ExecutionOutcome.SUCCEEDED)
+    )
+    _succeed(restored, restarted_recorder)
+    assert restored.machine.state is GameState.SUCCESS
+
+
+def test_saved_idle_move_phase_requires_operator_confirmation(settings, tmp_path):
+    checkpoint = RoundCheckpoint(tmp_path / 'round.yaml')
+    manager = GameManager(settings, Recorder(), checkpoint=checkpoint)
+    round_id = manager.generate_round('generate', GameMode.SPATIAL, 7).snapshot.round_id
+    manager.confirm_physical_setup('setup', round_id)
+    manager.complete_preflight(True)
+
+    restored = GameManager(settings, Recorder(), checkpoint=checkpoint)
+    assert restored.snapshot().resume_required
+    assert not restored.snapshot().game_flow_ready
+    assert not restored.submit_selection('early', round_id, _cube_id(restored, True)).accepted
+    assert restored.confirm_physical_setup('resume', round_id).accepted
+    assert restored.snapshot().game_flow_ready
+
+
+def test_selection_is_not_dispatched_if_checkpoint_cannot_be_saved(settings, tmp_path, monkeypatch):
+    checkpoint = RoundCheckpoint(tmp_path / 'round.yaml')
+    recorder = Recorder()
+    manager = GameManager(settings, recorder, checkpoint=checkpoint)
+    round_id = manager.generate_round('generate', GameMode.EASY, 7).snapshot.round_id
+    manager.confirm_physical_setup('setup', round_id)
+    manager.complete_preflight(True)
+
+    def fail(_data):
+        raise RuntimeDataError('disk is full')
+
+    monkeypatch.setattr(checkpoint, 'save', fail)
+    rejected = manager.submit_selection('select', round_id, _cube_id(manager, True))
+    assert not rejected.accepted
+    assert 'disk is full' in rejected.error_summary
+    assert manager.machine.state is GameState.ROBOT_ERROR
+    assert not recorder.operations
+
+
+def test_motion_fault_keeps_the_executor_error_and_stage(settings):
+    manager, recorder = _waiting_manager(settings)
+    manager.submit_selection('select', manager.machine.round.round_id, _cube_id(manager, True))
+    operation_id = recorder.operations[-1].operation_id
+    manager.handle_execution_feedback(operation_id, 'GRASPING')
+    manager.handle_execution_result(ExecutionResult(
+        operation_id, ExecutionOutcome.FAILED, ExecutionErrorCode.GRIPPER_FAILED,
+        'The Robotiq driver lost its connection.',
+        PhysicalProgress.MAY_HAVE_GRASPED,
+    ))
+    snapshot = manager.snapshot()
+    assert snapshot.failure_stage == 'GRASPING'
+    assert snapshot.error_code is ExecutionErrorCode.GRIPPER_FAILED
+    assert snapshot.error_summary == 'The Robotiq driver lost its connection.'
+
+
+def test_incompatible_checkpoint_is_reported_without_replacing_it(settings, tmp_path):
+    checkpoint = RoundCheckpoint(tmp_path / 'round.yaml')
+    original = GameManager(settings, Recorder(), 'original', checkpoint=checkpoint)
+    original.generate_round('generate', GameMode.EASY, 7)
+    saved_data = checkpoint.load()
+
+    recorder = Recorder()
+    restored = GameManager(settings, recorder, 'changed', checkpoint=checkpoint)
+    rejected = restored.generate_round('new', GameMode.EASY, 8)
+    assert not rejected.accepted
+    assert 'configuration changed' in rejected.error_summary
+    assert checkpoint.load() == saved_data
+    assert not recorder.operations
+
+
+def test_christmas_round_preserves_game_rules_and_restores_theme(settings, tmp_path):
+    checkpoint = RoundCheckpoint(tmp_path / 'round.yaml')
+    manager = GameManager(settings, Recorder(), checkpoint=checkpoint)
+    themed = manager.generate_round('christmas', GameMode.CHALLENGE, 7, christmas=True)
+    normal, _ = _waiting_manager(settings, GameMode.CHALLENGE, 7)
+    original = normal.snapshot()
+    assert themed.snapshot.christmas
+    assert themed.snapshot.round_id != original.round_id
+    assert themed.snapshot.cubes == original.cubes
+    assert themed.snapshot.target_coordinate == original.target_coordinate
+    assert themed.snapshot.target_visual_kind == original.target_visual_kind
+    assert GameManager(settings, Recorder(), checkpoint=checkpoint).snapshot().christmas
+
+    legacy = checkpoint.load()
+    del legacy['round']['christmas']
+    checkpoint.save(legacy)
+    assert not GameManager(settings, Recorder(), checkpoint=checkpoint).snapshot().christmas

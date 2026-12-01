@@ -60,7 +60,8 @@ def test_semantic_model_uses_tool0_and_only_six_arm_joints():
         tuple(sorted((entry.attrib['link1'], entry.attrib['link2'])))
         for entry in srdf.findall('disable_collisions')
     ]
-    assert len(disabled_pairs) == 237
+    assert len(disabled_pairs) == 238
+    assert ('AGS_finger-dist', 'AGS_finger-dist001') in disabled_pairs
     assert len(disabled_pairs) == len(set(disabled_pairs))
     assert all(set(pair) <= links for pair in disabled_pairs)
 

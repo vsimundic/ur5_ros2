@@ -1,7 +1,7 @@
 # Robots and Cubes UI gateway
 
-Phase 6 adds a browser-only application boundary. It is deliberately not a
-robot-control server.
+The gateway exposes the browser application controls through narrow game and
+calibration services.
 
 ```text
 React Kid / Operator UI
@@ -40,10 +40,10 @@ services:
 - `POST /api/operations/reconcile`
 - `POST /api/rounds/abort`
 
-Calibration and teaching routes mirror the command-free application contracts,
-but the mock launch provides no calibration/teaching service server. Using
-those routes requires a future ROS integration of the measured-state adapter.
-They do not jog, home, plan, execute, or command a gripper.
+Calibration and teaching routes expose the measured-state services in the real
+application launch. Use the operator screen to capture and accept new values.
+`GET /api/operator/state` provides the full diagnostic summary after sign-in.
+The public state routes provide the child-facing error status.
 
 ## Mock UI development
 
@@ -60,7 +60,8 @@ Then launch the mock-only backend and gateway. This starts no UR, MoveIt,
 controller, Modbus, gripper, camera, or hardware network client:
 
 ```bash
-export ROBOTS_AND_CUBES_OPERATOR_TOKEN="$(openssl rand -hex 32)"
+read -rs -p "Operator password: " ROBOTS_AND_CUBES_OPERATOR_TOKEN
+export ROBOTS_AND_CUBES_OPERATOR_TOKEN
 ros2 launch robots_and_cubes_bringup mock_game.launch.py \
   user_settings_path:=/workspaces/ur5_ros2/ur5_ws/src/labus/robots_and_cubes/config/user_settings.yaml \
   child_text_path:=/workspaces/ur5_ros2/ur5_ws/src/labus/robots_and_cubes/config/child_text_hr.yaml \
@@ -80,9 +81,7 @@ English fallback.
 
 ## Operator authorization
 
-Every operator-only HTTP intent requires `Authorization: Bearer <token>`. The
-gateway reads the token only from runtime environment variable
-`ROBOTS_AND_CUBES_OPERATOR_TOKEN` (or the selected `operator_token_env`); no
-secret is committed. The `/operator` page holds a supplied token only in memory.
-Kid selection, public state, Kid copy, and the read-only snapshot WebSocket do
-not grant any operator capability. The WebSocket accepts no commands.
+Every operator-only HTTP request checks the operator password. Supply it with
+`operator_password_file` in the real launch or with the existing
+`ROBOTS_AND_CUBES_OPERATOR_TOKEN` environment variable. The operator browser
+can keep the password for the current tab. The public state stream is read-only.

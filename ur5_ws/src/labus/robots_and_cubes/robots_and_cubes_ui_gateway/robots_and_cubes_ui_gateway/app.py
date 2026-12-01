@@ -2,12 +2,13 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Callable, Literal, Optional, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, FiniteFloat
 
 from .auth import OperatorAuthorizer
 from .dto import BrowserIntentResult, BrowserSnapshot
@@ -18,7 +19,7 @@ from .text import load_child_text
 class BrowserBackend(Protocol):
     """The deliberately small backend used by the HTTP and WebSocket transport."""
 
-    async def invoke(self, name: str, **values: Any) -> Any: ...
+    async def invoke(self, name: str, /, **values: Any) -> Any: ...
 
     def add_snapshot_listener(
         self, callback: Callable[[BrowserSnapshot], None]
@@ -37,8 +38,14 @@ class RosBrowserBackend:
     def shutdown(self) -> None:
         self.bridge.shutdown()
 
-    async def invoke(self, name: str, **values: Any) -> Any:
-        return await asyncio.wrap_future(self.bridge.request(name, **values))
+    async def invoke(self, name: str, /, **values: Any) -> Any:
+        future = asyncio.wrap_future(self.bridge.request(name, **values))
+        try:
+            return await asyncio.wait_for(future, timeout=5.0)
+        except TimeoutError as error:
+            raise BridgeUnavailable(
+                f'The game service {name} did not respond. Check the game manager.'
+            ) from error
 
     def add_snapshot_listener(
         self, callback: Callable[[BrowserSnapshot], None]
@@ -98,6 +105,7 @@ class RequestId(BaseModel):
 class GenerateRoundRequest(RequestId):
     mode: str
     seed: Optional[int] = None
+    christmas: bool = False
 
 
 class RoundRequest(RequestId):
@@ -120,6 +128,12 @@ class CalibrationPointRequest(RequestId):
     point_name: str
 
 
+class SetCalibrationPenOffsetRequest(RequestId):
+    """Set the pen tip's XYZ offset relative to tool0, in metres."""
+
+    pen_offset_m: tuple[FiniteFloat, FiniteFloat, FiniteFloat]
+
+
 class TeachCaptureRequest(RequestId):
     name: str
     kind: str
@@ -130,6 +144,12 @@ class TeachNameRequest(RequestId):
     name: str
 
 
+class ManualGripperRequest(RequestId):
+    """Request one of the operator's fixed manual gripper controls."""
+
+    command: Literal['activate', 'open', 'close']
+
+
 def create_app(
     backend: BrowserBackend,
     child_text: dict[str, Any],
@@ -138,6 +158,7 @@ def create_app(
     web_dist_path: Optional[str] = None,
     start_backend: Optional[Callable[[], None]] = None,
     stop_backend: Optional[Callable[[], None]] = None,
+    synthetic_mock: bool = False,
 ) -> FastAPI:
     """Create the application transport; browser requests never receive ROS objects."""
     relay = SnapshotRelay()
@@ -161,21 +182,27 @@ def create_app(
     app = FastAPI(title='Robots and Cubes application gateway', lifespan=lifespan)
     authorizer = OperatorAuthorizer(operator_token)
 
-    async def call(name: str, **values: Any) -> Any:
+    async def call(name: str, /, **values: Any) -> Any:
         try:
             return await backend.invoke(name, **values)
         except BridgeUnavailable as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
-    def response(result: BrowserIntentResult) -> dict[str, Any]:
-        payload = result.to_dict()
-        if not result.accepted:
-            return payload
+    def public_snapshot(snapshot: BrowserSnapshot) -> dict[str, Any]:
+        payload = snapshot.to_dict()
+        if payload['recoverable_error'] is not None:
+            payload['recoverable_error']['summary'] = ''
         return payload
 
     @app.get('/api/state')
     async def get_state() -> dict[str, Any]:
-        return (await relay.current(backend)).to_dict()
+        return public_snapshot(await call('get_state'))
+
+    @app.get('/api/operator/state')
+    async def get_operator_state(
+        _operator: None = Depends(authorizer.require_operator),
+    ) -> dict[str, Any]:
+        return (await call('get_state')).to_dict()
 
     @app.get('/api/kid/text')
     async def get_kid_text() -> dict[str, Any]:
@@ -186,7 +213,7 @@ def create_app(
         _operator: None = Depends(authorizer.require_operator),
     ) -> dict[str, bool]:
         """Verify a bearer token without depending on optional ROS services."""
-        return {'authorized': True}
+        return {'authorized': True, **({'synthetic_mock': True} if synthetic_mock else {})}
 
     @app.post('/api/rounds')
     async def generate_round(
@@ -202,24 +229,30 @@ def create_app(
         result = await call(
             'generate_round', request_id=request.request_id, mode=modes[request.mode],
             use_explicit_seed=request.seed is not None, seed=request.seed or 0,
+            christmas=request.christmas,
         )
-        return response(result)
+        return result.to_dict()
 
     @app.post('/api/rounds/confirm-setup')
     async def confirm_setup(
         request: RoundRequest, _operator: None = Depends(authorizer.require_operator)
     ) -> dict[str, Any]:
-        return response(await call('confirm_setup', **request.model_dump()))
+        return (await call('confirm_setup', **request.model_dump())).to_dict()
 
     @app.post('/api/rounds/selections')
     async def submit_selection(request: SelectionRequest) -> dict[str, Any]:
-        return response(await call('submit_selection', **request.model_dump()))
+        result: BrowserIntentResult = await call('submit_selection', **request.model_dump())
+        payload = result.to_dict()
+        payload['snapshot'] = public_snapshot(result.snapshot)
+        if payload['error'] is not None:
+            payload['error']['summary'] = ''
+        return payload
 
     @app.post('/api/operations/retry')
     async def retry_operation(
         request: OperationRequest, _operator: None = Depends(authorizer.require_operator)
     ) -> dict[str, Any]:
-        return response(await call('retry_operation', **request.model_dump()))
+        return (await call('retry_operation', **request.model_dump())).to_dict()
 
     @app.post('/api/operations/reconcile')
     async def reconcile_operation(
@@ -231,13 +264,13 @@ def create_app(
             raise HTTPException(status_code=422, detail='unsupported reconciliation resolution')
         values = request.model_dump(exclude={'resolution'})
         values['resolution'] = resolutions[request.resolution]
-        return response(await call('reconcile_operation', **values))
+        return (await call('reconcile_operation', **values)).to_dict()
 
     @app.post('/api/rounds/abort')
     async def abort_round(
         request: RoundRequest, _operator: None = Depends(authorizer.require_operator)
     ) -> dict[str, Any]:
-        return response(await call('abort_round', **request.model_dump()))
+        return (await call('abort_round', **request.model_dump())).to_dict()
 
     @app.get('/api/calibration')
     async def calibration_status(
@@ -258,6 +291,13 @@ def create_app(
     ) -> Any:
         return await call('capture_calibration_point', **request.model_dump())
 
+    @app.post('/api/calibration/pen-offset')
+    async def set_calibration_pen_offset(
+        request: SetCalibrationPenOffsetRequest,
+        _operator: None = Depends(authorizer.require_operator),
+    ) -> Any:
+        return await call('set_calibration_pen_offset', **request.model_dump())
+
     @app.post('/api/calibration/validate')
     async def validate_calibration(
         request: RequestId, _operator: None = Depends(authorizer.require_operator)
@@ -275,6 +315,23 @@ def create_app(
         request: RequestId, _operator: None = Depends(authorizer.require_operator)
     ) -> Any:
         return await call('cancel_calibration', **request.model_dump())
+
+    @app.get('/api/gripper')
+    async def get_gripper_status(
+        _operator: None = Depends(authorizer.require_operator),
+    ) -> dict[str, Any]:
+        return await call('get_manual_gripper_status')
+
+    @app.post('/api/gripper/command')
+    async def command_gripper(
+        request: ManualGripperRequest,
+        _operator: None = Depends(authorizer.require_operator),
+    ) -> dict[str, Any]:
+        commands = {'activate': 0, 'open': 1, 'close': 2}
+        return await call(
+            'command_manual_gripper', request_id=request.request_id,
+            command=commands[request.command],
+        )
 
     @app.get('/api/teaching')
     async def list_teaching(
@@ -305,14 +362,23 @@ def create_app(
         await websocket.accept()
         try:
             snapshot = await relay.current(backend)
-            await websocket.send_json({'type': 'snapshot', 'snapshot': snapshot.to_dict()})
+            await websocket.send_json({'type': 'snapshot', 'snapshot': public_snapshot(snapshot)})
             version = snapshot.version
             while True:
-                snapshot = await relay.newer_than(version)
+                try:
+                    snapshot = await asyncio.wait_for(relay.newer_than(version), timeout=8.0)
+                except TimeoutError:
+                    snapshot = await relay.current(backend)
+                    if snapshot.version <= version:
+                        continue
                 version = snapshot.version
-                await websocket.send_json({'type': 'snapshot', 'snapshot': snapshot.to_dict()})
+                await websocket.send_json(
+                    {'type': 'snapshot', 'snapshot': public_snapshot(snapshot)}
+                )
         except WebSocketDisconnect:
             return
+        except BridgeUnavailable:
+            await websocket.close(code=1013)
 
     if web_dist_path:
         _mount_web_application(app, web_dist_path)
@@ -336,6 +402,8 @@ def _mount_web_application(app: FastAPI, web_dist_path: str) -> None:
 def create_ros_app(
     rows: int, columns: int, child_text_path: str, operator_token: str,
     web_dist_path: Optional[str] = None,
+    *,
+    synthetic_mock: bool = False,
 ) -> FastAPI:
     """Wire production FastAPI transport to the dedicated ROS executor thread."""
     bridge = RosApplicationBridge(rows, columns)
@@ -345,4 +413,5 @@ def create_ros_app(
         start_backend=backend.start,
         stop_backend=backend.shutdown,
         web_dist_path=web_dist_path,
+        synthetic_mock=synthetic_mock,
     )

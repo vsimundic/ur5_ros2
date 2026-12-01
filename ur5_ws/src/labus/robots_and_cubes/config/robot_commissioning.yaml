@@ -1,6 +1,5 @@
 # ADVANCED — change only during robot commissioning.
-# Approved application geometry is authoritative here. Remaining null values
-# intentionally keep real execution unavailable until commissioning completes.
+# Verify application geometry and grasp settings on the workcell before play.
 schema_version: 1
 
 frames:
@@ -24,16 +23,30 @@ calibration_pen:
   tip_translation_m: [0.0, 0.0, 0.315]
 
 motion:
-  primary_pipeline: null
+  primary_pipeline: ompl
   fallback_pipeline: null
   fallback_planner_id: RRTstarkConfigDefault
-  allowed_joint_ranges_rad: null
-  maximum_joint_excursion_rad: null
-  default_grasp_yaw_deg: null
+  # Joint ranges and trajectory excursion caps carried over from 643c273.
+  allowed_joint_ranges_rad:
+    shoulder_pan_joint: [-3.17444, 0.66831]
+    shoulder_lift_joint: [-3.90692, -0.15795]
+    elbow_joint: [-3.27495, 1.15516]
+    wrist_1_joint: [-3.10872, -0.11720]
+    wrist_2_joint: [0.42473, 2.72011]
+    wrist_3_joint: [-3.95924, -0.11644]
+  maximum_joint_excursion_rad:
+    shoulder_pan_joint: 0.35
+    shoulder_lift_joint: 0.55
+    elbow_joint: 0.60
+    wrist_1_joint: 0.50
+    wrist_2_joint: 0.30
+    wrist_3_joint: 0.30
+  # Tool pose measured against the saved board frame on 2026-12-01.
+  default_grasp_yaw_deg: 179.35
 
 gripper:
   command_action: /robotiq_3f/gripper_command
   status_topic: /robotiq_3f/status
-  open_position_m: null
-  cube_close_position_m: null
-  cube_effort_n: null
+  open_position_m: 0.100
+  cube_close_position_m: 0.035
+  cube_effort_n: 50.0

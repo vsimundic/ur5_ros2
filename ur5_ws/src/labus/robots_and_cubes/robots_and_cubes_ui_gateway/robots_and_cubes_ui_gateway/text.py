@@ -7,7 +7,7 @@ import yaml
 
 
 REQUIRED_TEXT_PATHS = (
-    'title', 'common.loading', 'common.attempts', 'common.coordinate',
+    'title', 'common.loading', 'common.attempts', 'common.coordinate', 'common.setting_up',
     'common.choose_piece', 'common.choose_cell',
     'common.and', 'common.from_origin',
     'colours.red', 'colours.green', 'colours.blue', 'colours.black', 'colours.white',
@@ -32,6 +32,8 @@ def load_child_text(path: str | Path) -> dict[str, Any]:
         raise ValueError(f'cannot load Croatian child text: {error}') from error
     if not isinstance(text, dict):
         raise ValueError('Croatian child text root must be a mapping')
+    if isinstance(text.get('common'), dict):
+        text['common'].setdefault('setting_up', 'Pripremamo ploču.')
     for dotted in REQUIRED_TEXT_PATHS:
         value: Any = text
         for part in dotted.split('.'):

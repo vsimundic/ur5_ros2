@@ -1,7 +1,8 @@
 """Versioned, atomic persistence for accepted calibration and taught data."""
 
-from dataclasses import asdict
 import os
+from dataclasses import asdict
+from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
@@ -9,7 +10,7 @@ from typing import Any, Mapping
 import yaml
 
 from .calibration_manager import AcceptedCalibration
-from .geometry import GridTransform, Metrics
+from .geometry import GridTransform, Metrics, cross, dot
 
 RUNTIME_SCHEMA_VERSION = 1
 
@@ -26,10 +27,10 @@ def save_atomic(path: Path, data: Mapping[str, Any]) -> None:
         with NamedTemporaryFile(
             'w', dir=path.parent, delete=False, encoding='utf-8'
         ) as stream:
+            temporary = stream.name
             yaml.safe_dump(dict(data), stream, sort_keys=True)
             stream.flush()
             os.fsync(stream.fileno())
-            temporary = stream.name
         os.replace(temporary, path)
     except (OSError, yaml.YAMLError) as error:
         if temporary:
@@ -56,14 +57,19 @@ def _vector(value: object, name: str) -> tuple[float, float, float]:
     if not isinstance(value, list) or len(value) != 3:
         raise RuntimeDataError(f'{name} must contain three values')
     try:
-        return tuple(float(item) for item in value)  # type: ignore[return-value]
+        vector = tuple(float(item) for item in value)
     except (TypeError, ValueError) as error:
         raise RuntimeDataError(f'{name} must be numeric') from error
+    if not all(isfinite(item) for item in vector):
+        raise RuntimeDataError(f'{name} must be finite')
+    return vector  # type: ignore[return-value]
 
 
 def calibration_to_data(calibration: AcceptedCalibration) -> dict[str, Any]:
     """Return the sole on-disk representation of an accepted calibration."""
     data = asdict(calibration)
+    if calibration.pen_offset_m is None:
+        del data['pen_offset_m']
     data['schema_version'] = RUNTIME_SCHEMA_VERSION
     return data
 
@@ -77,7 +83,7 @@ def calibration_from_data(
         'child_frame', 'p0_m', 'px_m', 'py_m', 'pxy_m', 'transform', 'metrics',
         'fourth_point_error_m', 'geometry_revision', 'pen_transform_revision',
     }
-    if set(data) != required:
+    if set(data) - {'pen_offset_m'} != required:
         raise RuntimeDataError('calibration fields are missing or unknown')
     if data['schema_version'] != RUNTIME_SCHEMA_VERSION:
         raise RuntimeDataError('unsupported runtime schema')
@@ -103,6 +109,17 @@ def calibration_from_data(
                 _vector(axis, 'rotation axis') for axis in rotation
             ),  # type: ignore[arg-type]
         )
+        if transform.parent_frame != 'base_link' or transform.child_frame != 'grid_frame':
+            raise RuntimeDataError('calibration must use base_link and grid_frame')
+        x_axis, y_axis, z_axis = transform.rotation_matrix
+        if (
+            any(abs(dot(axis, axis) - 1.0) > 1e-6 for axis in transform.rotation_matrix)
+            or abs(dot(x_axis, y_axis)) > 1e-6
+            or any(abs(actual - expected) > 1e-6 for actual, expected in zip(
+                z_axis, cross(x_axis, y_axis)
+            ))
+        ):
+            raise RuntimeDataError('calibration rotation must be a right-handed orthonormal basis')
         metrics = Metrics(**{key: float(value) for key, value in metrics_data.items()})
         pxy_value = data['pxy_m']
         return AcceptedCalibration(
@@ -123,6 +140,8 @@ def calibration_from_data(
             ),
             geometry_revision=geometry_revision,
             pen_transform_revision=pen_transform_revision,
+            pen_offset_m=_vector(data['pen_offset_m'], 'pen_offset_m')
+            if 'pen_offset_m' in data else None,
         )
     except (KeyError, TypeError, ValueError) as error:
         raise RuntimeDataError(f'malformed calibration data: {error}') from error

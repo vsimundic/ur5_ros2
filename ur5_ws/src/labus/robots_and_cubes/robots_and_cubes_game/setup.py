@@ -18,4 +18,8 @@ setup(
     description='Hardware-independent game core for Robots and Cubes.',
     license='Apache-2.0',
     tests_require=['pytest'],
+    entry_points={'console_scripts': [
+        'real_game_manager = robots_and_cubes_game.real_game_manager:main',
+        'real_pick_place = robots_and_cubes_game.real_pick_place:main',
+    ]},
 )

@@ -12,3 +12,5 @@ bool active_valid
 string active_calibration_id
 string reason_code
 string[] captured_points
+float64[3] pen_offset_m
+robots_and_cubes_interfaces/PickupCheckStatus pickup_check

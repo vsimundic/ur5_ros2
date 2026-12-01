@@ -9,6 +9,7 @@
   <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>robots_and_cubes_game</exec_depend>
   <exec_depend>robots_and_cubes_mock_execution</exec_depend>
   <exec_depend>robots_and_cubes_ui_gateway</exec_depend>
   <test_depend>python3-pytest</test_depend>
