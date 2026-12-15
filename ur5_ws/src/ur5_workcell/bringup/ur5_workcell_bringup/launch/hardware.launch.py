@@ -5,7 +5,9 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, SetEnvironmentVariable,
+)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -87,6 +89,11 @@ def generate_launch_description():
             'kinematics_params_file',
             description_share / 'config' / 'ur5_calibration.yaml',
             'Absolute path to the calibration YAML for this physical UR5.',
+        ),
+        _argument(
+            'camera_extrinsics_file',
+            description_share / 'config' / 'camera_extrinsics.yaml',
+            'Absolute path to the camera mount YAML.',
         ),
         _argument(
             'reverse_ip',
@@ -497,13 +504,21 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('launch_moveit')),
         launch_arguments={
             'launch_rviz': LaunchConfiguration('launch_moveit_rviz'),
+            'camera_extrinsics_file': LaunchConfiguration('camera_extrinsics_file'),
         }.items(),
     )
 
     return LaunchDescription(
         arguments
         + [
-            driver,
+            GroupAction(actions=[
+                # The official UR launcher forwards a fixed set of xacro arguments.
+                SetEnvironmentVariable(
+                    'UR5_WORKCELL_CAMERA_EXTRINSICS_FILE',
+                    LaunchConfiguration('camera_extrinsics_file'),
+                ),
+                driver,
+            ]),
             ft_streamer,
             gripper,
             gripper_joint_states,

@@ -53,6 +53,7 @@ camera:
   device_type: L515
   initial_reset: false
   color_profile: 640x480x30
+  # The L515 depth sensor runs at 30 FPS.
   depth_profile: 640x480x30
   enable_color: true
   enable_depth: true

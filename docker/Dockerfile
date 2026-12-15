@@ -72,16 +72,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     vulkan-tools \
     python3-colcon-common-extensions \
     python3-numpy \
+    python3-opencv \
     python3-pip \
     python3-pymodbus \
+    python3-pyqt5 \
     python3-rosdep \
+    python3-scipy \
     python3-vcstool \
     ros-${ROS_DISTRO}-control-msgs \
+    ros-${ROS_DISTRO}-cv-bridge \
     ros-${ROS_DISTRO}-desktop-full \
     ros-${ROS_DISTRO}-diagnostic-updater \
     ros-${ROS_DISTRO}-moveit \
+    ros-${ROS_DISTRO}-python-qt-binding \
     ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
     ros-${ROS_DISTRO}-ros-gz \
+    ros-${ROS_DISTRO}-tf2-ros-py \
     ros-${ROS_DISTRO}-ur \
     ros-${ROS_DISTRO}-ur-simulation-gz && \
     if [ ! -e /etc/ros/rosdep/sources.list.d/20-default.list ]; then rosdep init; fi && \

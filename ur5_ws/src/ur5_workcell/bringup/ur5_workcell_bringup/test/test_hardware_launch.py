@@ -7,7 +7,7 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
 from launch.utilities import perform_substitutions
 
 import yaml
@@ -110,10 +110,16 @@ def test_hardware_launch_matches_config():
     assert defaults['kinematics_params_file'].endswith(
         '/ur5_workcell_description/config/ur5_calibration.yaml'
     )
+    assert defaults['camera_extrinsics_file'].endswith(
+        '/ur5_workcell_description/config/camera_extrinsics.yaml'
+    )
 
+    driver_group = next(
+        entity for entity in launch_description.entities if isinstance(entity, GroupAction)
+    )
     includes = [
         entity
-        for entity in launch_description.entities
+        for entity in [*launch_description.entities, *driver_group.get_sub_entities()]
         if isinstance(entity, IncludeLaunchDescription)
     ]
     assert len(includes) == 6

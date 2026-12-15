@@ -1,6 +1,7 @@
 """Structural tests for the authoritative view and control descriptions."""
 
 import math
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -58,6 +59,22 @@ def _assert_vector(actual, expected):
     assert len(actual) == len(expected)
     for actual_value, expected_value in zip(actual, expected):
         assert math.isclose(actual_value, expected_value, abs_tol=1e-12)
+
+
+def test_candidate_camera_mount_overrides_the_default(tmp_path, monkeypatch):
+    candidate = tmp_path / 'camera candidate.yaml'
+    mount = {'xyz': [0.12, -0.02, 0.1], 'rpy': [0.1, 0.2, 0.3]}
+    candidate.write_text(yaml.safe_dump({
+        'camera_extrinsics': {'derived_tool0_to_camera_link': mount},
+    }))
+    monkeypatch.setenv('UR5_WORKCELL_CAMERA_EXTRINSICS_FILE', os.fspath(candidate))
+    for description in (
+        _expand(f'camera_extrinsics_file:={candidate}'),
+        _expand(xacro_name='workcell_control.urdf.xacro'),
+    ):
+        xyz, rpy = _origin(ET.fromstring(description), 'camera_mount_joint')
+        _assert_vector(xyz, mount['xyz'])
+        _assert_vector(rpy, mount['rpy'])
 
 
 def test_default_workcell_expands_and_preserves_reviewed_transforms():

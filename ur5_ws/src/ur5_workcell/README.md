@@ -9,9 +9,10 @@ description, interfaces, driver, and future simulation backend together.
 ur5_workcell/
   descriptions/ur5_workcell_description/  # authoritative assembly
   bringup/ur5_workcell_bringup/            # top-level orchestration
+  calibration/ur5_camera_calibration/     # wrist camera and pen calibration
   robotiq_3f/                              # description/API/driver/state mapping/calibration
   robotiq_ft/                              # description/TCP streamer
-  realsense_l515/                          # description; bringup is future work
+  realsense_l515/                          # L515 description
   xela_usp44/                              # description; driver is future work
 ```
 

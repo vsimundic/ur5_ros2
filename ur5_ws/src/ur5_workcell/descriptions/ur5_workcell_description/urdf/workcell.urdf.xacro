@@ -19,6 +19,7 @@
   <xacro:arg name="force_abs_paths" default="false"/>
 
   <xacro:arg name="include_camera" default="true"/>
+  <xacro:arg name="camera_extrinsics_file" default=""/>
   <xacro:arg name="include_tactile_sensor" default="true"/>
   <xacro:arg name="include_cable_plugs" default="true"/>
   <xacro:arg name="include_table" default="true"/>
@@ -55,6 +56,7 @@
     safety_k_position="$(arg safety_k_position)"
     force_abs_paths="$(arg force_abs_paths)"
     include_camera="$(arg include_camera)"
+    camera_extrinsics_file="$(arg camera_extrinsics_file)"
     include_tactile_sensor="$(arg include_tactile_sensor)"
     include_cable_plugs="$(arg include_cable_plugs)"
     articulated_gripper="$(arg articulated_gripper)"

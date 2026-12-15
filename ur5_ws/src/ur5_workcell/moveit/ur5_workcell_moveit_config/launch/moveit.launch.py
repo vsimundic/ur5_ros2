@@ -19,6 +19,7 @@ def generate_launch_description():
     launch_rviz = LaunchConfiguration('launch_rviz')
     use_sim_time = LaunchConfiguration('use_sim_time')
     articulated_gripper = LaunchConfiguration('articulated_gripper')
+    camera_extrinsics_file = LaunchConfiguration('camera_extrinsics_file')
 
     moveit_config = (
         MoveItConfigsBuilder(
@@ -28,6 +29,7 @@ def generate_launch_description():
         .robot_description(mappings={
             'safety_limits': 'true',
             'articulated_gripper': articulated_gripper,
+            'camera_extrinsics_file': camera_extrinsics_file,
         })
         .robot_description_semantic(
             file_path='config/ur5_workcell.srdf'
@@ -92,6 +94,11 @@ def generate_launch_description():
             'articulated_gripper',
             default_value='true',
             description='Use the articulated Robotiq model in MoveIt.',
+        ),
+        DeclareLaunchArgument(
+            'camera_extrinsics_file',
+            default_value='',
+            description='Camera mount YAML. Empty uses the workcell description default.',
         ),
         move_group,
         rviz,

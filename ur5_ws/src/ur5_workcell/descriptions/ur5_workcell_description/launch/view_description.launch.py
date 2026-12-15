@@ -15,6 +15,7 @@ def generate_launch_description():
 
     tf_prefix = LaunchConfiguration('tf_prefix')
     include_camera = LaunchConfiguration('include_camera')
+    camera_extrinsics_file = LaunchConfiguration('camera_extrinsics_file')
     include_tactile_sensor = LaunchConfiguration('include_tactile_sensor')
     include_cable_plugs = LaunchConfiguration('include_cable_plugs')
     articulated_gripper = LaunchConfiguration('articulated_gripper')
@@ -25,6 +26,7 @@ def generate_launch_description():
             ' ', str(xacro_file),
             ' tf_prefix:=', tf_prefix,
             ' include_camera:=', include_camera,
+            ' "camera_extrinsics_file:=', camera_extrinsics_file, '"',
             ' include_tactile_sensor:=', include_tactile_sensor,
             ' include_cable_plugs:=', include_cable_plugs,
             ' articulated_gripper:=', articulated_gripper,
@@ -35,6 +37,11 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('tf_prefix', default_value=''),
         DeclareLaunchArgument('include_camera', default_value='true'),
+        DeclareLaunchArgument(
+            'camera_extrinsics_file',
+            default_value=str(package_share / 'config' / 'camera_extrinsics.yaml'),
+            description='Camera mount YAML used by the workcell description.',
+        ),
         DeclareLaunchArgument('include_tactile_sensor', default_value='true'),
         DeclareLaunchArgument('include_cable_plugs', default_value='true'),
         DeclareLaunchArgument(

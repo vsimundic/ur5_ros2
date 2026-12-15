@@ -229,6 +229,15 @@ provenance and derived `camera_link` pose are recorded in
 `ur5_workcell_description/config/camera_extrinsics.yaml`. Visually verify the
 calibrated overlay before metric perception or manipulation.
 
+For a new wrist-camera calibration, run the Qt app alongside workcell bringup:
+
+```bash
+ros2 run ur5_camera_calibration calibration_gui
+```
+
+See the [camera calibration package](ur5_ws/src/ur5_workcell/calibration/ur5_camera_calibration/README.md)
+for board capture, pen touches, review, and trying a candidate YAML.
+
 ## Health checks
 
 Confirm the expected nodes and endpoints:

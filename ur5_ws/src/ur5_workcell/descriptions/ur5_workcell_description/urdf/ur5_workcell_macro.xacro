@@ -18,6 +18,7 @@
     safety_k_position:=20
     force_abs_paths:=false
     include_camera:=true
+    camera_extrinsics_file:=''
     include_tactile_sensor:=true
     include_cable_plugs:=true
     articulated_gripper:=true
@@ -55,14 +56,14 @@
     </joint>
 
     <xacro:if value="${include_camera}">
-      <!--
-        Derived from the 2026-07-24 tool0-to-color-optical calibration and
-        this L515's camera_link-to-color-optical transform. See
-        config/camera_extrinsics.yaml for the source matrix and provenance.
-      -->
+      <xacro:property name="default_extrinsics_file"
+        value="$(find ur5_workcell_description)/config/camera_extrinsics.yaml"/>
+      <xacro:property name="extrinsics"
+        value="${xacro.load_yaml(camera_extrinsics_file or default_extrinsics_file)}"/>
+      <xacro:property name="mount" value="${extrinsics.camera_extrinsics.derived_tool0_to_camera_link}"/>
       <xacro:realsense_l515 parent="${tf_prefix}tool0" prefix="${tf_prefix}">
-        <origin xyz="0.097251011716225577 0.097331529561805699 0.088253015212700736"
-                rpy="-0.021097885222406337 -1.1596787337810714 -2.329617429300598"/>
+        <origin xyz="${' '.join(map(str, mount.xyz))}"
+                rpy="${' '.join(map(str, mount.rpy))}"/>
       </xacro:realsense_l515>
     </xacro:if>
 
