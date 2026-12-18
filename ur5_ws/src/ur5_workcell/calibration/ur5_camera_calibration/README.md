@@ -18,9 +18,9 @@ ros2 run ur5_camera_calibration calibration_gui
 The workcell bringup supplies the camera and robot TF. For another camera, load
 a settings YAML in the Setup window and set the color image and CameraInfo
 topics along with the camera body and optical frames. The supplied profile uses
-4x4 ArUco markers numbered 1–9, 150 mm sides, and a 310 mm initial tool-Z
-offset for the pen tip. Use the measured side length of the printed marker,
-including its black border. Board and robot positions should share the
+4x4 ArUco markers numbered 1–9. Enter the measured marker side, including
+its black border, and the estimated pen-tip coordinates in the tool frame.
+Both inputs use millimetres. Board and robot positions should share the
 workcell's fixed reference.
 
 ## Capture and solve

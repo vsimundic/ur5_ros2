@@ -5,8 +5,9 @@ tool_frame: tool0
 optical_frame: camera_color_optical_frame
 camera_link_frame: camera_link
 marker_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9]
-marker_size_mm: 150.0
-pen_offset_mm: [0.0, 0.0, 310.0]
+# Measure these on the workcell and enter them in the setup window.
+marker_size_mm: null
+pen_offset_mm: null
 target_views: 20
 solver: similarity
 hold_seconds: 2.5

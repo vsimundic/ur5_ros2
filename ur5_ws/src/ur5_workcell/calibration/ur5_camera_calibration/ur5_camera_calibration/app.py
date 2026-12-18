@@ -26,7 +26,7 @@ import yaml
 from .calibration import View, review_error, solve
 from .camera import CameraNode, MAX_PAIR_AGE
 from .capture import CaptureGate
-from .export import review_summary, save_candidate
+from .export import save_candidate
 
 
 PACKAGE = 'ur5_camera_calibration'
@@ -70,6 +70,8 @@ class SetupWindow(QWidget):
         for key, label in TEXT_FIELDS.items():
             self.fields[key] = QLineEdit()
             form.addRow(label, self.fields[key])
+        self.fields['marker_size_mm'].setPlaceholderText('Enter measured marker side')
+        self.fields['pen_offset_mm'].setPlaceholderText('Enter X, Y, Z in mm')
         self.solver = QComboBox()
         for value, label in SOLVERS.items():
             self.solver.addItem(label, value)
@@ -89,7 +91,7 @@ class SetupWindow(QWidget):
             value = settings[key]
             if isinstance(value, list):
                 value = ', '.join(map(str, value))
-            field.setText(str(value))
+            field.setText('' if value is None else str(value))
         self.solver.setCurrentIndex(self.solver.findData(settings['solver']))
 
     def open_settings(self):
@@ -428,10 +430,8 @@ class CalibrationWindow(QWidget):
         if self.review_frame is None:
             self.review_status.setText('Capture a fresh review image with all configured markers visible.')
         elif self.errors:
-            rms, worst_id, worst = review_summary(self.errors)
             self.review_status.setText(
-                f'Review touches {len(self.errors)} / {len(self.settings["marker_ids"])} · '
-                f'RMS {rms * 1000:.2f} mm · worst marker {worst_id} at {worst * 1000:.2f} mm'
+                f'Review touches {len(self.errors)} / {len(self.settings["marker_ids"])}'
             )
         else:
             self.review_status.setText('Review image captured. Solve, then record fresh touches for review.')

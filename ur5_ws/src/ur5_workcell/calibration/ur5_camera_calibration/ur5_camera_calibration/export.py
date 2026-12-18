@@ -11,12 +11,6 @@ import yaml
 from .calibration import inverse
 
 
-def review_summary(errors):
-    lengths = np.linalg.norm(list(errors.values()), axis=1)
-    worst_index = int(np.argmax(lengths))
-    return float(np.sqrt(np.mean(lengths ** 2))), list(errors)[worst_index], float(lengths[worst_index])
-
-
 def save_candidate(filename, solution, settings, body_from_optical, errors, view_count):
     optical = solution.tool_from_optical
     result = {
@@ -48,12 +42,8 @@ def save_candidate(filename, solution, settings, body_from_optical, errors, view
             'rpy': Rotation.from_matrix(mount[:3, :3]).as_euler('xyz').tolist(),
         }
     if errors:
-        rms, worst_id, worst = review_summary(errors)
         result['review'] = {
             'frame': settings['base_frame'],
-            'rms_mm': rms * 1000,
-            'worst_marker_id': worst_id,
-            'worst_mm': worst * 1000,
             'markers': {
                 marker_id: {
                     'xyz_error_mm': (error * 1000).tolist(),

@@ -82,7 +82,7 @@ class CalibrationTest(unittest.TestCase):
             data = yaml.safe_load(candidate.read_text())['camera_extrinsics']
             expected = solution.tool_from_optical @ inverse(body_from_optical)
             np.testing.assert_allclose(data['derived_tool0_to_camera_link']['xyz'], expected[:3, 3])
-            self.assertEqual(data['review']['rms_mm'], 0)
+            self.assertEqual(set(data['review']), {'frame', 'markers'})
             with self.assertRaises(FileExistsError):
                 save_candidate(candidate, solution, settings, None, {}, 20)
             self.assertEqual(yaml.safe_load(candidate.read_text())['camera_extrinsics'], data)
