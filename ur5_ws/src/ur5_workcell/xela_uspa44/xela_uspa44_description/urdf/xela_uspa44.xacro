@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="xela_uspa44" params="parent prefix:='' *origin">
+    <link name="${prefix}xela_finger_a_link">
+      <visual>
+        <geometry><box size="0.0246 0.0226 0.0055"/></geometry>
+        <material name="XELA-Blue"><color rgba="0 0 1 1"/></material>
+      </visual>
+      <collision>
+        <geometry><box size="0.0246 0.0226 0.0055"/></geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}xela_finger_a_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}xela_finger_a_link"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+  </xacro:macro>
+</robot>

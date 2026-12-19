@@ -10,7 +10,7 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import AndSubstitution, LaunchConfiguration, OrSubstitution
 
 import yaml
 
@@ -69,6 +69,7 @@ def generate_launch_description():
     ft_defaults = defaults['ft_sensor']
     gripper_defaults = defaults['gripper']
     camera_defaults = defaults['camera']
+    xela_defaults = defaults['xela']
     moveit_defaults = defaults['moveit']
 
     arguments = [
@@ -277,6 +278,21 @@ def generate_launch_description():
             gripper_defaults['gripper_command_speed'],
             'Native 0..255 speed used by standard GripperCommand goals.',
         ),
+        _argument('launch_xela', peripheral_defaults['launch_xela'], 'Start the XELA driver.'),
+        _argument('launch_xela_server', xela_defaults['launch_server'], 'Start XELA Server.'),
+        DeclareLaunchArgument(
+            'launch_xela_visualization',
+            default_value=OrSubstitution(
+                LaunchConfiguration('launch_rviz'),
+                AndSubstitution(
+                    LaunchConfiguration('launch_moveit'), LaunchConfiguration('launch_moveit_rviz')
+                ),
+            ),
+            description='Publish XELA force markers. Defaults to enabled with RViz.',
+        ),
+        _argument('xela_server_ip', xela_defaults['server_ip'], 'XELA WebSocket host.'),
+        _argument('xela_server_port', xela_defaults['server_port'], 'XELA WebSocket port.'),
+        _argument('xela_sensor_id', xela_defaults['sensor_id'], 'Sensor ID reported by XELA Server.'),
         _argument(
             'launch_camera',
             peripheral_defaults['launch_camera'],
@@ -467,6 +483,23 @@ def generate_launch_description():
         }.items(),
     )
 
+    xela = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            str(Path(get_package_share_directory('xela_driver')) / 'launch' / 'xela.launch.py')
+        ),
+        condition=IfCondition(LaunchConfiguration('launch_xela')),
+        launch_arguments={
+            'launch_xela_server': LaunchConfiguration('launch_xela_server'),
+            'launch_xela_visualization': LaunchConfiguration('launch_xela_visualization'),
+            'server_ip': LaunchConfiguration('xela_server_ip'),
+            'server_port': LaunchConfiguration('xela_server_port'),
+            'sensor_id': LaunchConfiguration('xela_sensor_id'),
+            'sensor_name': xela_defaults['sensor_name'],
+            'frame_id': [LaunchConfiguration('tf_prefix'), xela_defaults['frame_id']],
+            **{key: str(value) for key, value in defaults['visualization']['xela'].items()},
+        }.items(),
+    )
+
     camera = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             str(realsense_share / 'launch' / 'rs_launch.py')
@@ -524,5 +557,6 @@ def generate_launch_description():
             gripper_joint_states,
             camera,
             moveit,
+            xela,
         ]
     )

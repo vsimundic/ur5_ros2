@@ -111,6 +111,7 @@
   </xacro:if>
 
   <xacro:ur_ros2_control
+    ur_type="$(arg ur_type)"
     name="$(arg name)"
     tf_prefix="$(arg tf_prefix)"
     kinematics_parameters_file="$(arg kinematics_params)"

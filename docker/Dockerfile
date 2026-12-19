@@ -146,6 +146,19 @@ RUN mkdir -p /opt/realsense_ws/src && \
       /tmp/realsense-ros-4.54.1-jazzy.patch \
       /opt/realsense_ws/src/realsense-ros/.git
 
+RUN apt-get update && apt-get install -y --no-install-recommends python3-websocket xz-utils && \
+    rm -rf /var/lib/apt/lists/*
+
+# Extract the pinned XELA Server AppImage so it runs without FUSE.
+RUN mkdir /tmp/xela && cd /tmp/xela && \
+    curl -fsSL --retry 3 https://assets.on-d5.jp/download/1.7.7-161703-appimage -o suite.tar.xz && \
+    echo "d8aaaeb33ea2f8bf8c9f6851362c2c41faed23aa9f35cd27bb5e6a995e01b5ed  suite.tar.xz" | sha256sum -c - && \
+    tar -xJf suite.tar.xz xela_server && \
+    chmod +x xela_server && ./xela_server --appimage-extract >/dev/null && \
+    mv squashfs-root /opt/xela && mkdir -p /etc/xela/LOG && \
+    ln -s /opt/xela/AppRun /usr/local/bin/xela_server && \
+    xela_server --version && cd / && rm -rf /tmp/xela
+
 # UR does not require a specific DDS vendor. Fast DDS remains the Jazzy default;
 # CycloneDDS is also installed and can be selected at runtime.
 ENV ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET

@@ -1,0 +1,14 @@
+# Managed by ur5_ros2/docker/xela
+[Unit]
+Description=XELA uSPa44 USB-CAN adapter
+BindsTo=dev-ttyXELA.device
+After=dev-ttyXELA.device
+ConditionPathExists=!/sys/class/net/slcan0
+
+[Service]
+ExecCondition=/bin/sh -c '! /usr/bin/fuser -s /dev/ttyXELA'
+ExecStart=/usr/bin/slcand -F -o -c -f -s8 -t hw -S 3000000 /dev/ttyXELA slcan0
+ExecStartPost=/bin/sh -c 'until test -e /sys/class/net/slcan0; do sleep 0.1; done; exec ip link set slcan0 up'
+TimeoutStartSec=5
+Restart=on-failure
+RestartSec=2

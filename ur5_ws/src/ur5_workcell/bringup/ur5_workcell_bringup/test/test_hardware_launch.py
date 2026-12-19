@@ -38,6 +38,8 @@ def _argument_defaults(launch_description):
             if entity.default_value is None
             else perform_substitutions(context, entity.default_value)
         )
+        if defaults[entity.name] is not None:
+            context.launch_configurations[entity.name] = defaults[entity.name]
     return defaults
 
 
@@ -66,6 +68,9 @@ def test_hardware_launch_matches_config():
     assert defaults['launch_moveit_rviz'] == 'true'
     assert 'activate_joint_controller' not in defaults
     assert 'moveit_allow_trajectory_execution' not in defaults
+    assert defaults['launch_xela'] == 'false'
+    assert defaults['launch_xela_server'] == 'true'
+    assert defaults['launch_xela_visualization'].lower() == defaults['launch_rviz']
     assert defaults['launch_ft_sensor'] == 'true'
     assert defaults['launch_gripper'] == str(
         peripherals['launch_gripper']
@@ -122,8 +127,8 @@ def test_hardware_launch_matches_config():
         for entity in [*launch_description.entities, *driver_group.get_sub_entities()]
         if isinstance(entity, IncludeLaunchDescription)
     ]
-    assert len(includes) == 6
-    assert sum(include.condition is not None for include in includes) == 5
+    assert len(includes) == 7
+    assert sum(include.condition is not None for include in includes) == 6
 
 
 def test_hardware_config_keeps_nonautomatic_safety_invariants():

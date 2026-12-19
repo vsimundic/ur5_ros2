@@ -20,6 +20,10 @@ if [[ ! -d "${LEGACY_PROJECT_HOST}" ]]; then
     exit 1
 fi
 
+if [[ "${SETUP_XELA_CAN:-true}" == true ]]; then
+    "${SCRIPT_DIR}/xela/install_xela_can.sh"
+fi
+
 if docker container inspect "${CONTAINER_NAME}" >/dev/null 2>&1; then
     docker container rm --force "${CONTAINER_NAME}" >/dev/null
 fi

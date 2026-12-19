@@ -35,7 +35,7 @@
   <exec_depend>ur5_workcell_moveit_config</exec_depend>
   <exec_depend>ur_controllers</exec_depend>
   <exec_depend>ur_simulation_gz</exec_depend>
-  <exec_depend>xela_usp44_description</exec_depend>
+  <exec_depend>xela_uspa44_description</exec_depend>
   <exec_depend>xacro</exec_depend>
 
   <test_depend>ament_cmake_pytest</test_depend>

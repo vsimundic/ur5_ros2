@@ -13,7 +13,7 @@ ur5_workcell/
   robotiq_3f/                              # description/API/driver/state mapping/calibration
   robotiq_ft/                              # description/TCP streamer
   realsense_l515/                          # L515 description
-  xela_usp44/                              # description; driver is future work
+  xela_uspa44/                             # description, messages, driver and RViz vectors
 ```
 
 Expected future groupings include `moveit/` and `simulation/`. Add a component

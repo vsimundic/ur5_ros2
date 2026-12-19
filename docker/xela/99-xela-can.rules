@@ -1,0 +1,4 @@
+# Managed by ur5_ros2/docker/xela
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6015", \
+  ATTRS{serial}=="D30F21NT", SYMLINK+="ttyXELA", TAG+="systemd", \
+  ENV{SYSTEMD_ALIAS}="/dev/ttyXELA", ENV{SYSTEMD_WANTS}+="xela-can.service"

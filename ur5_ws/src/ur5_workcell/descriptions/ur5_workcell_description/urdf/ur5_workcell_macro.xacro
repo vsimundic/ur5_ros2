@@ -3,7 +3,7 @@
   <xacro:include filename="$(find ur_description)/urdf/ur_macro.xacro"/>
   <xacro:include filename="$(find ur5_workcell_description)/urdf/ur5_tooling.xacro"/>
   <xacro:include filename="$(find realsense_l515_description)/urdf/realsense_l515.xacro"/>
-  <xacro:include filename="$(find xela_usp44_description)/urdf/xela_usp44.xacro"/>
+  <xacro:include filename="$(find xela_uspa44_description)/urdf/xela_uspa44.xacro"/>
 
   <xacro:macro name="ur5_workcell" params="
     name
@@ -68,15 +68,11 @@
     </xacro:if>
 
     <xacro:if value="${include_tactile_sensor}">
-      <!--
-        The legacy fixed model placed this sensor in tool0 coordinates. The
-        equivalent Finger A distal-link transform preserves that open-pose
-        placement while making the sensor follow the articulated fingertip.
-      -->
-      <xacro:xela_usp44 parent="${tf_prefix}AGS_finger-dist002" prefix="${tf_prefix}">
+      <!-- Sensor -X points to the fingertip (+Z distal), +Z into the finger (+Y distal). -->
+      <xacro:xela_uspa44 parent="${tf_prefix}AGS_finger-dist002" prefix="${tf_prefix}">
         <origin xyz="0 -0.01117 0.02588"
-                rpy="1.5707963267948966 0 0"/>
-      </xacro:xela_usp44>
+                rpy="0 ${pi/2} ${pi/2}"/>
+      </xacro:xela_uspa44>
     </xacro:if>
   </xacro:macro>
 </robot>

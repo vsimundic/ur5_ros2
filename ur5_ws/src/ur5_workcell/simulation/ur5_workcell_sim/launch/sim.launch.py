@@ -37,7 +37,7 @@ def generate_launch_description():
         'realsense_l515_description',
         'robotiq_3f_description',
         'robotiq_ft300s_description',
-        'xela_usp44_description',
+        'xela_uspa44_description',
     ]
     resource_paths = [
         str(Path(get_package_share_directory(package)).parent)

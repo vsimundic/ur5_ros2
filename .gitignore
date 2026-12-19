@@ -17,3 +17,4 @@ dist/
 /ur5_ws/src/labus/robots_and_cubes/runtime_data/*
 !/ur5_ws/src/labus/robots_and_cubes/runtime_data/.gitignore
 !/ur5_ws/src/labus/robots_and_cubes/runtime_data/README.md
+XELA_USPA44_IMPLEMENTATION.md

@@ -1,8 +1,8 @@
 # UR5 ROS 2 workcell
 
 ROS 2 Jazzy workspace for the physical UR5 workcell with a Robotiq 3F
-gripper, Robotiq FT300s TCP stream, RealSense L515 description, and XELA
-tactile-sensor description.
+gripper, Robotiq FT300s TCP stream, RealSense L515 and optional XELA
+uSPa44 tactile sensing on Finger A.
 
 The reusable hardware stack is task-neutral. Authoritative MoveIt planning and
 the first Gazebo arm-simulation phase are implemented; task packages and
@@ -133,6 +133,51 @@ The canonical UR calibration hash is
 
 The camera is enabled in the current cell defaults; suppress it with
 `launch_camera:=false` for UR-only diagnostics.
+
+## XELA uSPa44 on Finger A
+
+Rebuild the image and workspace after the description package rename. The image
+build downloads XELA Suite 1.7.7-161703 directly from the vendor and checks
+the archive's SHA-256 digest before extracting XELA Server. Both launches use
+`192.168.88.253:5000` because this release selected the workcell Ethernet
+address even when passed `127.0.0.1`.
+
+On Linux, `run_docker.sh` uses sudo when needed to install CAN tools, the
+adapter rule and `xela-can.service`. Use `SETUP_XELA_CAN=false ./docker/run_docker.sh`
+to skip host setup. The service maps adapter D30F21NT to `/dev/ttyXELA` and
+`slcan0`. Stop legacy sensor clients before switching. Check the host with
+`systemctl status xela-can.service` and `ip link show slcan0`.
+
+For the first check, start only the sensor in a sourced container. Run the
+topic commands from a second sourced terminal.
+
+```bash
+ros2 launch xela_driver xela.launch.py
+ros2 topic echo /xela/finger_a/data --once
+ros2 topic hz /xela/finger_a/data
+ros2 topic echo /diagnostics --once
+```
+
+Stop the standalone launch before enabling it in the workcell.
+
+```bash
+ros2 launch ur5_workcell_bringup hardware.launch.py launch_xela:=true
+```
+
+The workcell enables force markers with RViz. Override with
+`launch_xela_visualization:=false`. For an external server, set
+`launch_xela_server:=false`, `xela_server_ip` and `xela_server_port`
+(standalone uses `server_ip` and `server_port`). Confirm the reported ID
+before relying on the default `xela_sensor_id:=1` (standalone `sensor_id`).
+
+Check for 16 raw triples and 16 forces with `calibrated: true`. Missing
+calibration pauses publication and raises a diagnostic warning. RViz markers
+expire after 0.5 s. Publication resumes on the next complete frame.
+The driver preserves server order. With the cable up and `rotation = 1`,
+RViz places indices 0–3 along the bottom row and 12–15 along the top,
+left to right. Verify the remaining taxels and check normal and lateral directions
+against `xela_finger_a_link` before interpreting the arrows. Display settings
+are under `visualization.xela` in the bringup hardware YAML.
 
 ## RealSense L515 bringup and checks
 

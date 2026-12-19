@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(xela_usp44_description)
+project(xela_uspa44_description)
 
 find_package(ament_cmake REQUIRED)
 

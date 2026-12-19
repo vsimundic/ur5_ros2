@@ -33,6 +33,23 @@ peripherals:
   launch_ft_sensor: true
   launch_gripper: true
   launch_camera: true
+  launch_xela: false
+
+xela:
+  launch_server: true
+  server_ip: "192.168.88.253"
+  server_port: 5000
+  sensor_name: finger_a
+  sensor_id: 1
+  frame_id: xela_finger_a_link
+
+visualization:
+  xela:
+    arrow_scale: 0.01
+    shaft_diameter: 0.0007
+    head_diameter: 0.0015
+    taxel_pitch: 0.0047
+    max_force: 1.0
 
 # MoveIt is opt-in; the active trajectory controller is available to execute
 # plans when MoveIt is launched.

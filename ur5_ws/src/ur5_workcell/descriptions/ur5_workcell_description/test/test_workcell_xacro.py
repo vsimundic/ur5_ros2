@@ -98,7 +98,7 @@ def test_default_workcell_expands_and_preserves_reviewed_transforms():
         'gripper_power_plug',
         'gripper_ethernet_plug',
         'camera_link',
-        'tactile_sensor',
+        'xela_finger_a_link',
         'grasp_tcp',
     }
     assert required_links <= links
@@ -116,9 +116,9 @@ def test_default_workcell_expands_and_preserves_reviewed_transforms():
             (0, 0, 0.0127),
             (math.pi / 2, 0, -math.pi / 4),
         ),
-        'tactile_sensor_joint': (
+        'xela_finger_a_joint': (
             (0, -0.01117, 0.02588),
-            (math.pi / 2, 0, 0),
+            (0, math.pi / 2, math.pi / 2),
         ),
     }
     for joint_name, expected_origin in migrated_transforms.items():
@@ -166,8 +166,13 @@ def test_default_workcell_expands_and_preserves_reviewed_transforms():
                 abs_tol=1e-12,
             )
 
-    tactile_joint = root.find("./joint[@name='tactile_sensor_joint']")
+    tactile_joint = root.find("./joint[@name='xela_finger_a_joint']")
     assert tactile_joint.find('parent').attrib['link'] == 'AGS_finger-dist002'
+
+    sensor = root.find("./link[@name='xela_finger_a_link']")
+    for kind in ('visual', 'collision'):
+        size = sensor.find(f'{kind}/geometry/box').attrib['size']
+        _assert_vector(tuple(map(float, size.split())), (0.0246, 0.0226, 0.0055))
 
     table_joint = root.find("./joint[@name='table_joint']")
     assert table_joint.find('parent').attrib['link'] == 'workcell_reference'
@@ -220,7 +225,7 @@ def test_prefix_and_optional_components():
     assert 'test_AGS_palm' in links
     assert 'test_grasp_tcp' in links
     assert 'test_camera_link' not in links
-    assert 'test_tactile_sensor' not in links
+    assert 'test_xela_finger_a_link' not in links
     assert 'test_gripper_power_plug' not in links
     assert 'table' not in links
 
@@ -248,10 +253,10 @@ def test_table_dimensions_and_edge_offset_are_configurable():
 def test_tactile_sensor_prefixes_finger_a_distal_attachment():
     """The tactile body follows the prefixed articulated Finger A tip."""
     root = ET.fromstring(_expand('tf_prefix:=cell_'))
-    joint = root.find("./joint[@name='cell_tactile_sensor_joint']")
+    joint = root.find("./joint[@name='cell_xela_finger_a_joint']")
     assert joint is not None
     assert joint.find('parent').attrib['link'] == 'cell_AGS_finger-dist002'
-    assert joint.find('child').attrib['link'] == 'cell_tactile_sensor'
+    assert joint.find('child').attrib['link'] == 'cell_xela_finger_a_link'
 
 
 def test_articulated_gripper_preserves_fixed_reference_pose():
@@ -375,6 +380,7 @@ def test_control_wrapper_uses_official_real_hardware_interface():
         for element in control_systems[0].findall('./hardware/param')
     }
     assert parameters['robot_ip'] == '127.0.0.1'
+    assert parameters['ur_type'] == 'ur5'
     assert parameters['kinematics/hash'] == _calibration()['hash']
 
 

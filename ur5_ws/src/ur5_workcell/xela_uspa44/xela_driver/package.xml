@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>xela_driver</name>
+  <version>0.1.0</version>
+  <description>XELA Server WebSocket driver and RViz tactile force markers.</description>
+  <maintainer email="simundicv@gmail.com">UR5 ROS 2 maintainers</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-websocket</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>xela_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

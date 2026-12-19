@@ -42,7 +42,7 @@
     <disable_collisions link1="AGS_finger-base" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-base" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-base" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-base" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_finger-base" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base" link2="wrist_3_link" reason="Never"/>
@@ -63,7 +63,7 @@
     <disable_collisions link1="AGS_finger-base001" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-base001" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-base001" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-base001" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_finger-base001" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base001" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base001" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base001" link2="wrist_3_link" reason="Never"/>
@@ -81,7 +81,7 @@
     <disable_collisions link1="AGS_finger-base002" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-base002" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_finger-base002" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-base002" link2="wrist_3_link" reason="Never"/>
@@ -118,7 +118,7 @@
     <disable_collisions link1="AGS_finger-dist002" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-dist002" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-dist002" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-dist002" link2="tactile_sensor" reason="Adjacent"/>
+    <disable_collisions link1="AGS_finger-dist002" link2="xela_finger_a_link" reason="Adjacent"/>
     <disable_collisions link1="AGS_finger-dist002" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-dist002" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-dist002" link2="wrist_3_link" reason="Never"/>
@@ -153,7 +153,7 @@
     <disable_collisions link1="AGS_finger-med002" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-med002" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-med002" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-med002" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_finger-med002" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-med002" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-med002" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-med002" link2="wrist_3_link" reason="Never"/>
@@ -187,7 +187,7 @@
     <disable_collisions link1="AGS_finger-prox002" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="AGS_finger-prox002" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_finger-prox002" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_finger-prox002" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_finger-prox002" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-prox002" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-prox002" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_finger-prox002" link2="wrist_3_link" reason="Never"/>
@@ -207,7 +207,7 @@
     <disable_collisions link1="AGS_wrist" link2="gripper_coupler" reason="Adjacent"/>
     <disable_collisions link1="AGS_wrist" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="AGS_wrist" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="AGS_wrist" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="AGS_wrist" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="AGS_wrist" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="AGS_wrist" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="AGS_wrist" link2="wrist_3_link" reason="Never"/>
@@ -217,7 +217,7 @@
     <disable_collisions link1="camera_link" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="camera_link" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="camera_link" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="camera_link" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="camera_link" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="camera_link" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="camera_link" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="camera_link" link2="wrist_3_link" reason="Adjacent"/>
@@ -227,36 +227,36 @@
     <disable_collisions link1="ft300_mounting_plate" link2="gripper_coupler" reason="Never"/>
     <disable_collisions link1="ft300_mounting_plate" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="ft300_mounting_plate" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="ft300_mounting_plate" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="ft300_mounting_plate" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="ft300_mounting_plate" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="ft300_mounting_plate" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="ft300_mounting_plate" link2="wrist_3_link" reason="Adjacent"/>
     <disable_collisions link1="ft300_sensor" link2="gripper_coupler" reason="Adjacent"/>
     <disable_collisions link1="ft300_sensor" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="ft300_sensor" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="ft300_sensor" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="ft300_sensor" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="ft300_sensor" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="ft300_sensor" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="ft300_sensor" link2="wrist_3_link" reason="Never"/>
     <disable_collisions link1="gripper_coupler" link2="gripper_ethernet_plug" reason="Never"/>
     <disable_collisions link1="gripper_coupler" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="gripper_coupler" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="gripper_coupler" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="gripper_coupler" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="gripper_coupler" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="gripper_coupler" link2="wrist_3_link" reason="Never"/>
     <disable_collisions link1="gripper_ethernet_plug" link2="gripper_power_plug" reason="Never"/>
-    <disable_collisions link1="gripper_ethernet_plug" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="gripper_ethernet_plug" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="gripper_ethernet_plug" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="gripper_ethernet_plug" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="gripper_ethernet_plug" link2="wrist_3_link" reason="Never"/>
-    <disable_collisions link1="gripper_power_plug" link2="tactile_sensor" reason="Never"/>
+    <disable_collisions link1="gripper_power_plug" link2="xela_finger_a_link" reason="Never"/>
     <disable_collisions link1="gripper_power_plug" link2="wrist_1_link" reason="Never"/>
     <disable_collisions link1="gripper_power_plug" link2="wrist_2_link" reason="Never"/>
     <disable_collisions link1="gripper_power_plug" link2="wrist_3_link" reason="Never"/>
     <disable_collisions link1="shoulder_link" link2="upper_arm_link" reason="Adjacent"/>
-    <disable_collisions link1="tactile_sensor" link2="wrist_1_link" reason="Never"/>
-    <disable_collisions link1="tactile_sensor" link2="wrist_2_link" reason="Never"/>
-    <disable_collisions link1="tactile_sensor" link2="wrist_3_link" reason="Never"/>
+    <disable_collisions link1="xela_finger_a_link" link2="wrist_1_link" reason="Never"/>
+    <disable_collisions link1="xela_finger_a_link" link2="wrist_2_link" reason="Never"/>
+    <disable_collisions link1="xela_finger_a_link" link2="wrist_3_link" reason="Never"/>
     <disable_collisions link1="wrist_1_link" link2="wrist_2_link" reason="Adjacent"/>
     <disable_collisions link1="wrist_1_link" link2="wrist_3_link" reason="Never"/>
     <disable_collisions link1="wrist_2_link" link2="wrist_3_link" reason="Adjacent"/>
