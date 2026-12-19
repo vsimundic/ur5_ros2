@@ -10,7 +10,8 @@ float64 source_timestamp
 
 uint16 rows
 uint16 columns
-# Both arrays contain 16 complete XYZ triples in server order.
+# Always 16 raw XYZ readings in server order.
 RawTaxel[] taxels
+# 16 XYZ forces in the same order when calibrated is true, otherwise empty.
 TaxelForce[] forces
 bool calibrated

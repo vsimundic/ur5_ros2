@@ -170,9 +170,13 @@ The workcell enables force markers with RViz. Override with
 (standalone uses `server_ip` and `server_port`). Confirm the reported ID
 before relying on the default `xela_sensor_id:=1` (standalone `sensor_id`).
 
-Check for 16 raw triples and 16 forces with `calibrated: true`. Missing
-calibration pauses publication and raises a diagnostic warning. RViz markers
-expire after 0.5 s. Publication resumes on the next complete frame.
+Every published frame contains 16 raw XYZ readings in `taxels`. Check
+`calibrated` before using `forces`. When true, it contains 16 force vectors
+in the same order. When false, `forces` is empty, diagnostics report a
+warning and RViz clears the arrows. Raw counts require separate processing.
+Forces and arrows resume automatically when calibration returns.
+Malformed frames are rejected. Markers expire after 0.5 s without updates.
+
 The driver preserves server order. With the cable up and `rotation = 1`,
 RViz places indices 0–3 along the bottom row and 12–15 along the top,
 left to right. Verify the remaining taxels and check normal and lateral directions

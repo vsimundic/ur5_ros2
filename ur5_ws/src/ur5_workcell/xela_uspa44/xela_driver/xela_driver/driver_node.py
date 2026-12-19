@@ -10,7 +10,7 @@ from rclpy.qos import qos_profile_sensor_data
 import websocket
 from xela_msgs.msg import TactileFrame
 
-from .decoder import CalibrationUnavailable, decode
+from .decoder import decode
 
 
 class Driver(Node):
@@ -47,13 +47,6 @@ class Driver(Node):
                         stamp = self.get_clock().now().to_msg()
                         try:
                             frame = decode(packet, self.sensor_id)
-                        except CalibrationUnavailable:
-                            self.last_packet = monotonic()
-                            self.calibrated = self.invalid = False
-                            self.get_logger().warning(
-                                'Calibration unavailable, pausing publication', throttle_duration_sec=5.0
-                            )
-                            continue
                         except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
                             self.last_packet = monotonic()
                             self.calibrated = False
@@ -70,7 +63,7 @@ class Driver(Node):
                         self.data.publish(frame)
                         self.last_packet = self.last_frame = monotonic()
                         self.invalid = False
-                        self.calibrated = True
+                        self.calibrated = frame.calibrated
                         self.frames += 1
             except (OSError, websocket.WebSocketException) as exc:
                 self.get_logger().warning(f'{self.url}: {exc}', throttle_duration_sec=5.0)

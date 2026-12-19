@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from xela_driver.decoder import CalibrationUnavailable, decode
+from xela_driver.decoder import decode
 
 
 def test_uspa44_packet():
@@ -20,12 +20,10 @@ def test_uspa44_packet():
     assert frame.calibrated and frame.forces[0].x == -0.5
 
     del sensor['calibrated']
-    with pytest.raises(CalibrationUnavailable):
-        decode(json.dumps(packet), 1)
-    for forces in (None, [], [None] * 48):
-        sensor['calibrated'] = forces
-        with pytest.raises(CalibrationUnavailable):
-            decode(json.dumps(packet), 1)
+    for fields in ({}, {'calibrated': None}, {'calibrated': []}, {'calibrated': [None] * 48}):
+        raw = decode(json.dumps({'message': 5548, '0': {**sensor, **fields}}), 1)
+        assert raw.taxels == frame.taxels
+        assert not raw.calibrated and not raw.forces
 
     sensor['calibrated'] = [0.0] * 47 + [None]
     with pytest.raises(ValueError):
